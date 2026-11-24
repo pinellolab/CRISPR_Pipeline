@@ -123,7 +123,21 @@ def test_save_figure_empty_data_raises(tmp_path):
         save_figure(fig, tmp_path, "s", "not a dataframe")
 
 
+def test_save_figure_save_false_skips_validation(tmp_path):
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1])
+
+    # save=False must be a true no-op, even with invalid data: no exception,
+    # no files, matching the docstring ("Does nothing when save is False").
+    result = save_figure(fig, tmp_path, "s", pd.DataFrame(), save=False)
+
+    assert result is None
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_save_figure_png_opaque_pdf_transparent(tmp_path, monkeypatch):
+    # Deliberately do not call set_style() here: dpi/bbox must be explicit on
+    # the fig.savefig calls, not rely on rcParams a caller may never have set.
     fig, ax = plt.subplots()
     ax.plot([0, 1], [0, 1])
     data = pd.DataFrame({"x": [0, 1]})
@@ -140,7 +154,11 @@ def test_save_figure_png_opaque_pdf_transparent(tmp_path, monkeypatch):
 
     assert calls[".png"]["transparent"] is False
     assert calls[".png"]["facecolor"] == "white"
+    assert calls[".png"]["dpi"] == 300
+    assert calls[".png"]["bbox_inches"] == "tight"
     assert calls[".pdf"]["transparent"] is True
+    assert calls[".pdf"]["dpi"] == 300
+    assert calls[".pdf"]["bbox_inches"] == "tight"
 
 
 def test_save_figure_does_not_close_figure(tmp_path):

@@ -116,27 +116,41 @@ def save_figure(
     creating the directory if needed. The png is opaque white (the dashboard
     embeds pngs on colored cards); the pdf stays transparent. If the
     uncompressed tsv would be larger than data_max_mb, the data are written
-    gzipped as `<stem>_data.tsv.gz` instead. Does nothing when save is False.
-    Does not close fig, so the caller can keep working with it interactively.
+    gzipped as `<stem>_data.tsv.gz` instead. dpi and bbox are set explicitly
+    on each savefig call, so output is correct even if the caller never ran
+    set_style(). Does nothing when save is False: returns immediately,
+    before validating data, so a disabled save never raises. Does not close
+    fig, so the caller can keep working with it interactively.
 
     Returns the path of the data file written, or None when save is False.
 
     Raises
     ------
     ValueError
-        If data is not a pandas DataFrame, or is empty.
+        If save is True and data is not a pandas DataFrame, or is empty.
     """
-    if not isinstance(data, pd.DataFrame) or data.empty:
-        raise ValueError("data must be a non-empty pandas DataFrame")
-
     if not save:
         return None
+
+    if not isinstance(data, pd.DataFrame) or data.empty:
+        raise ValueError("data must be a non-empty pandas DataFrame")
 
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
 
-    fig.savefig(outdir / f"{stem}.png", facecolor="white", transparent=False)
-    fig.savefig(outdir / f"{stem}.pdf", transparent=True)
+    fig.savefig(
+        outdir / f"{stem}.png",
+        facecolor="white",
+        transparent=False,
+        dpi=300,
+        bbox_inches="tight",
+    )
+    fig.savefig(
+        outdir / f"{stem}.pdf",
+        transparent=True,
+        dpi=300,
+        bbox_inches="tight",
+    )
 
     buffer = io.StringIO()
     data.to_csv(buffer, sep="\t", index=False)
