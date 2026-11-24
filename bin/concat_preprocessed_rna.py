@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from count_matrix_utils import normalize_sparse_index_dtypes
+from plot_style import categorical_palette, save_figure, set_style, violin_jitter
 
 
 def validate_feature_index(inputs):
@@ -104,6 +105,81 @@ def plot_gene_support(detected_cells, required_cells, n_obs, outpath):
     plt.close(fig)
 
 
+def plot_qc_violins_by_measurement_set(obs, pct_mito, outdir, save_plots=True):
+    """Per-measurement-set violins of total_counts, n_genes_by_counts, pct_counts_mt.
+
+    One panel per metric (metrics absent from obs are skipped), violins
+    ordered by measurement set (the "batch" column) with jittered points and
+    median/n labels (plot_style.violin_jitter draws both). The mitochondrial
+    panel also draws the pipeline's QC_pct_mito cutoff as a black dashed
+    line; there is no single known threshold for total_counts or
+    n_genes_by_counts at this concatenated stage, so those two panels show
+    only the distributions. Returns None without plotting when "batch" or
+    none of the three metrics are present in obs (for example when QC is
+    deferred before per-cell metrics exist), rather than raising.
+    """
+    all_metrics = [
+        ("total_counts", "Total RNA UMIs per cell"),
+        ("n_genes_by_counts", "Detected genes per cell"),
+        ("pct_counts_mt", "Mitochondrial counts (%)"),
+    ]
+    metrics = [(column, label) for column, label in all_metrics if column in obs.columns]
+    if "batch" not in obs.columns or not metrics:
+        print("post_concat_qc_violins: skipped (missing measurement-set or metric columns)")
+        return None
+
+    order = sorted(obs["batch"].astype(str).unique())
+    n_sets = len(order)
+    palette = categorical_palette(order)
+    panel_width = max(3, 0.35 * n_sets)
+    fig, axes = plt.subplots(1, len(metrics), figsize=(panel_width * len(metrics), 5), squeeze=False)
+    axes = axes[0]
+    rotate_labels = n_sets > 8 or any(len(level) > 10 for level in order)
+
+    # Subsample each measurement set to at most 3000 cells (seed 0) before
+    # writing the plotted-data tsv, so the saved table stays small for runs
+    # with tens of thousands of cells across dozens of measurement sets; the
+    # violin body and median themselves are always drawn from every cell.
+    rng = np.random.default_rng(0)
+    long_rows = []
+    for ax, (column, label) in zip(axes, metrics):
+        df = pd.DataFrame({
+            "measurement_set": obs["batch"].astype(str),
+            column: pd.to_numeric(obs[column], errors="coerce"),
+        })
+        violin_jitter(ax, df, column, "measurement_set", order, palette, seed=0)
+        if column == "pct_counts_mt" and np.isfinite(pct_mito):
+            ax.axhline(pct_mito, color="black", linestyle="--", linewidth=1, label=f"QC_pct_mito = {pct_mito:g}%")
+            # Lower right: the median/n labels already occupy the top of the panel.
+            ax.legend(frameon=False, fontsize=8, loc="lower right")
+        ax.set_ylabel(label)
+        ax.set_xlabel("Measurement set")
+        if rotate_labels:
+            ax.tick_params(axis="x", rotation=90)
+        for group in order:
+            values = df.loc[df["measurement_set"] == group, column].dropna().to_numpy(dtype=float)
+            if values.size == 0:
+                continue
+            if values.size > 3000:
+                values = rng.choice(values, size=3000, replace=False)
+            long_rows.append(pd.DataFrame({"measurement_set": group, "metric": column, "value": values}))
+    fig.tight_layout()
+    data = (
+        pd.concat(long_rows, ignore_index=True)
+        if long_rows
+        else pd.DataFrame(columns=["measurement_set", "metric", "value"])
+    )
+    outdir = Path(outdir)
+    if save_plots and data.empty:
+        outdir.mkdir(parents=True, exist_ok=True)
+        fig.savefig(outdir / "post_concat_qc_violins.png", facecolor="white", dpi=300, bbox_inches="tight")
+        plt.close(fig)
+        return None
+    data_path = save_figure(fig, outdir, "post_concat_qc_violins", data, save=save_plots)
+    plt.close(fig)
+    return data_path
+
+
 def plot_post_concat_flow(flow, outpath):
     fig, ax = plt.subplots(figsize=(11, 6.5))
     ax.axis("off")
@@ -133,7 +209,12 @@ def main():
     parser.add_argument("--min-cells-fraction", type=float, default=0.05)
     parser.add_argument("--defer-global-qc", action="store_true",
                         help="Preserve raw counts until guide/HTO intersection and clone QC")
+    parser.add_argument(
+        "--no-save-plots", dest="save_plots", action="store_false", default=True,
+        help="Skip writing QC plot png/pdf/data files (plots are saved by default)",
+    )
     args = parser.parse_args()
+    set_style()
     inputs = sorted(map(Path, args.inputs), key=lambda path: path.name)
     if not inputs:
         parser.error("At least one filtered measurement-set AnnData is required")
@@ -160,6 +241,12 @@ def main():
     if "pct_counts_mt" not in combined.obs:
         raise ValueError("Per-measurement-set QC did not provide pct_counts_mt")
     args.qc_dir.mkdir(parents=True, exist_ok=True)
+    plot_qc_violins_by_measurement_set(
+        combined.obs,
+        np.nan if args.defer_global_qc else args.pct_mito,
+        args.qc_dir,
+        save_plots=args.save_plots,
+    )
     if args.defer_global_qc:
         combined.write_h5ad(args.output)
         (args.qc_dir / "global_qc_deferred.txt").write_text(

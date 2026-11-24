@@ -20,6 +20,9 @@ def main():
     for directory in sorted(map(Path, args.qc_dirs), key=lambda path: path.name):
         for image in directory.glob("*.png"):
             shutil.copy2(image, args.output / image.name)
+        for pattern in ("*.pdf", "*_data.tsv", "*_data.tsv.gz"):
+            for artifact in directory.glob(pattern):
+                shutil.copy2(artifact, args.output / artifact.name)
         for table in directory.glob("measurement_set_qc_*.tsv"):
             tables.append(pd.read_csv(table, sep="\t"))
         for table in directory.glob("rna_qc_filter_flow_*.tsv"):

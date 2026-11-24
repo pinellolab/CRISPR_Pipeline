@@ -22,6 +22,20 @@ CONCAT_MODULE = importlib.util.module_from_spec(CONCAT_SPEC)
 CONCAT_SPEC.loader.exec_module(CONCAT_MODULE)
 
 
+def assert_png_with_siblings(png_path):
+    """Assert stem.png, stem.pdf and stem_data.tsv[.gz] all exist next to each other."""
+    png_path = Path(png_path)
+    assert png_path.exists(), f"missing {png_path}"
+    pdf_path = png_path.with_suffix(".pdf")
+    assert pdf_path.exists(), f"missing {pdf_path}"
+    stem = png_path.with_suffix("").name
+    data_tsv = png_path.parent / f"{stem}_data.tsv"
+    data_tsv_gz = png_path.parent / f"{stem}_data.tsv.gz"
+    assert data_tsv.exists() or data_tsv_gz.exists(), (
+        f"missing {data_tsv} or {data_tsv_gz}"
+    )
+
+
 def test_mad_limits_are_metric_specific():
     median, mad, lower, upper = MODULE.mad_limits([1, 2, 3, 4, 100], 3)
     assert median == 3
@@ -95,10 +109,10 @@ def test_one_measurement_set_is_filtered_and_audited(tmp_path, monkeypatch):
     assert audit.loc[0, "measurement_set"] == "B1"
     assert audit.loc[0, "input_barcodes"] == 4
     assert audit.loc[0, "retained_cells"] == 3
-    assert (tmp_path / "B1_qc" / "knee_plot_scRNA_B1.png").exists()
-    assert (tmp_path / "B1_qc" / "qc_distributions_scRNA_B1.png").exists()
-    assert (tmp_path / "B1_qc" / "rna_qc_filter_flow_B1.png").exists()
-    assert (tmp_path / "B1_qc" / "rna_qc_filter_steps_B1.png").exists()
+    assert_png_with_siblings(tmp_path / "B1_qc" / "knee_plot_scRNA_B1.png")
+    assert_png_with_siblings(tmp_path / "B1_qc" / "qc_distributions_scRNA_B1.png")
+    assert_png_with_siblings(tmp_path / "B1_qc" / "rna_qc_filter_flow_B1.png")
+    assert_png_with_siblings(tmp_path / "B1_qc" / "rna_qc_filter_steps_B1.png")
     flow = pd.read_csv(tmp_path / "B1_qc" / "rna_qc_filter_flow_B1.tsv", sep="\t")
     assert flow["filter_label"].tolist() == [
         "QC_barcode_filter = none",
@@ -280,3 +294,65 @@ def test_covariate_file_is_broadcast_to_every_measurement_set():
     ).read_text()
     assert "parsed_covariate_value = parsed_covariate_file.first()" in workflow
     assert "PreprocessAnnData(\n        trans_out_dir,\n        parsed_covariate_value," in workflow
+
+
+def test_post_concat_qc_violins_has_long_format_data_per_measurement_set(tmp_path, monkeypatch):
+    var = pd.DataFrame(index=["g1", "g2"])
+    first = ad.AnnData(
+        X=sparse.csr_matrix([[2, 0], [2, 1], [3, 1]], dtype=np.int32),
+        obs=pd.DataFrame(
+            {
+                "batch": ["B1", "B1", "B1"],
+                "pct_counts_mt": [5.0, 30.0, 6.0],
+                "total_counts": [2.0, 3.0, 4.0],
+                "n_genes_by_counts": [1, 2, 2],
+            },
+            index=["c1", "c2", "c3"],
+        ),
+        var=var.copy(),
+    )
+    second = ad.AnnData(
+        X=sparse.csr_matrix([[2, 0], [2, 1]], dtype=np.int32),
+        obs=pd.DataFrame(
+            {
+                "batch": ["B2", "B2"],
+                "pct_counts_mt": [6.0, 7.0],
+                "total_counts": [2.0, 3.0],
+                "n_genes_by_counts": [1, 1],
+            },
+            index=["c4", "c5"],
+        ),
+        var=var.copy(),
+    )
+    first.write_h5ad(tmp_path / "a.h5ad")
+    second.write_h5ad(tmp_path / "b.h5ad")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "concat_preprocessed_rna.py",
+            str(tmp_path / "a.h5ad"),
+            str(tmp_path / "b.h5ad"),
+            "--output",
+            str(tmp_path / "filtered.h5ad"),
+            "--qc-dir",
+            str(tmp_path / "post_qc"),
+            "--pct-mito",
+            "15",
+            "--min-cells-fraction",
+            "0.0",
+        ],
+    )
+    CONCAT_MODULE.main()
+
+    png_path = tmp_path / "post_qc" / "post_concat_qc_violins.png"
+    assert_png_with_siblings(png_path)
+    data_path = tmp_path / "post_qc" / "post_concat_qc_violins_data.tsv"
+    assert data_path.exists()
+    data = pd.read_csv(data_path, sep="\t")
+    assert list(data.columns) == ["measurement_set", "metric", "value"]
+    assert set(data["measurement_set"].unique()) == {"B1", "B2"}
+    assert set(data["metric"].unique()) == {
+        "total_counts",
+        "n_genes_by_counts",
+        "pct_counts_mt",
+    }
