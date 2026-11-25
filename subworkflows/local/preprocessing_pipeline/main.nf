@@ -53,7 +53,7 @@ workflow preprocessing_pipeline {
         Concatenated_QC.post_concat_qc
     )
 
-    if (file(params.REFERENCE_gtf_local_path).exists()) {
+    if (params.REFERENCE_gtf_local_path && file(params.REFERENCE_gtf_local_path).exists()) {
         GTF_Reference = skipGTFDownload(file(params.REFERENCE_gtf_local_path))
     }
     else {
