@@ -50,7 +50,13 @@ def test_gtf_local_path_existence_checks_are_guarded():
 def test_no_unguarded_gtf_local_path_file_calls_remain():
     """No call site anywhere should test file(params.REFERENCE_gtf_local_path)
     without the leading params.REFERENCE_gtf_local_path short-circuit."""
-    nf_files = list(REPO_ROOT.rglob("*.nf"))
+    # Hidden directories (e.g. git worktrees under .worktrees/) hold other
+    # checkouts, not this tree.
+    nf_files = [
+        path
+        for path in REPO_ROOT.rglob("*.nf")
+        if not any(part.startswith(".") for part in path.relative_to(REPO_ROOT).parts)
+    ]
     assert nf_files, "expected to find .nf files in the repo"
     offenders = []
     for path in nf_files:
