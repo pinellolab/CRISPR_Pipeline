@@ -45,60 +45,131 @@ VIOLIN_GRID_POINTS = 200
 VIOLIN_HALF_WIDTH = 0.4
 
 
+# Minimum point size for every text element in every figure on this branch
+# (user requirement R16). set_style() applies it to all font-size rcParams;
+# add_top_labels defaults to it too, and assert_min_fontsize checks it.
+MIN_FONTSIZE = 14.0
+
+
 def set_style() -> None:
     """Apply the project's matplotlib rcParams for consistent figure styling."""
     mpl.rcParams["axes.spines.top"] = False
     mpl.rcParams["axes.spines.right"] = False
-    mpl.rcParams["font.size"] = 10
-    mpl.rcParams["axes.labelsize"] = 10
-    mpl.rcParams["axes.titlesize"] = 10
-    mpl.rcParams["xtick.labelsize"] = 10
-    mpl.rcParams["ytick.labelsize"] = 10
-    mpl.rcParams["legend.fontsize"] = 10
+    mpl.rcParams["font.size"] = MIN_FONTSIZE
+    mpl.rcParams["axes.labelsize"] = MIN_FONTSIZE
+    mpl.rcParams["axes.titlesize"] = MIN_FONTSIZE
+    mpl.rcParams["xtick.labelsize"] = MIN_FONTSIZE
+    mpl.rcParams["ytick.labelsize"] = MIN_FONTSIZE
+    mpl.rcParams["legend.fontsize"] = MIN_FONTSIZE
     mpl.rcParams["figure.dpi"] = 100
     mpl.rcParams["savefig.dpi"] = 300
     mpl.rcParams["savefig.bbox"] = "tight"
 
 
+def assert_min_fontsize(fig, min_size: float = MIN_FONTSIZE) -> None:
+    """Assert every non-empty text artist in fig is at least min_size points.
+
+    Walks fig.findobj(matplotlib.text.Text); texts with an empty or
+    whitespace-only string are skipped (invisible placeholders, blank tick
+    labels, etc. carry no readability requirement).
+    """
+    import matplotlib.text as mtext
+
+    offending = [
+        (text.get_text(), text.get_fontsize())
+        for text in fig.findobj(mtext.Text)
+        if text.get_text().strip() and text.get_fontsize() < min_size
+    ]
+    assert not offending, f"text below {min_size}pt found: {offending}"
+
+
+def text_boxes_overlap(texts) -> bool:
+    """True if any two of the given, already-drawn text artists overlap.
+
+    Compares actual rendered bounding boxes (matplotlib.text.Text.get_window_extent),
+    not an estimate, so it is accurate for rotated or multi-line text. The
+    owning figure must already have a realized renderer (call
+    `fig.canvas.draw()` first, or pass texts returned by a function that
+    already did).
+    """
+    texts = list(texts)
+    if len(texts) < 2:
+        return False
+    renderer = texts[0].figure.canvas.get_renderer()
+    boxes = [text.get_window_extent(renderer) for text in texts]
+    return any(
+        boxes[i].overlaps(boxes[j])
+        for i in range(len(boxes))
+        for j in range(i + 1, len(boxes))
+    )
+
+
 def add_top_labels(
-    ax, positions, labels, data_top, fontsize=8, pad_points=2.0, safety=1.3
+    ax, positions, labels, data_top, fontsize=MIN_FONTSIZE, pad_points=2.0, safety=1.3
 ):
     """Write one label above each position and raise the y limit to fit them.
 
     Each label is anchored at (position, data_top) and offset upward by
-    pad_points, so it starts just above the highest plotted value. The upper
-    y limit is then raised so the tallest label fits inside the axes, with a
-    safety factor for later layout changes (tight_layout can shrink the
-    axes). Works on linear y axes; the lower limit is kept as is.
+    pad_points, so it starts just above the highest plotted value. The
+    labels are first drawn horizontally; if any two of their *rendered*
+    bounding boxes overlap (measured via the real renderer, not estimated
+    from font metrics, so it is correct for dense panels of many groups),
+    every label is redrawn rotated 90 degrees instead, which trades label
+    width for height and resolves the overlap in the common case. The upper
+    y limit is then raised, from the tallest *rendered* label's height, so
+    it fits inside the axes, with a safety factor for later layout changes
+    (tight_layout can shrink the axes). Works on linear y axes; the lower
+    limit is kept as is.
 
-    Returns the list of text artists.
+    Returns the list of text artists (the rotated ones, if rotation was
+    needed).
     """
     labels = list(labels)
     if not labels:
         return []
-    n_lines = max(label.count("\n") + 1 for label in labels)
-    label_points = n_lines * fontsize * 1.25 + 2 * pad_points
+    positions = list(positions)
     fig = ax.figure
-    axes_height_points = (
-        ax.get_position().height * fig.get_figheight() * POINTS_PER_INCH
-    )
-    fraction = min(safety * label_points / axes_height_points, 0.7)
     y_low = ax.get_ylim()[0]
-    y_top = y_low + (data_top - y_low) / (1.0 - fraction)
-    ax.set_ylim(y_low, y_top)
-    texts = []
-    for pos, label in zip(positions, labels):
-        texts.append(
+
+    def draw(rotation):
+        align = (
+            {"ha": "center", "va": "bottom"}
+            if rotation == 0
+            else {"ha": "left", "va": "center", "rotation_mode": "anchor"}
+        )
+        return [
             ax.annotate(
                 label,
                 (pos, data_top),
                 xytext=(0, pad_points),
                 textcoords="offset points",
-                ha="center",
-                va="bottom",
                 fontsize=fontsize,
+                rotation=rotation,
+                **align,
             )
-        )
+            for pos, label in zip(positions, labels)
+        ]
+
+    texts = draw(rotation=0)
+    fig.canvas.draw()
+    if text_boxes_overlap(texts):
+        for text in texts:
+            text.remove()
+        texts = draw(rotation=90)
+        fig.canvas.draw()
+
+    renderer = fig.canvas.get_renderer()
+    max_label_height_points = max(
+        text.get_window_extent(renderer).height / fig.dpi * POINTS_PER_INCH
+        for text in texts
+    )
+    label_points = max_label_height_points + 2 * pad_points
+    axes_height_points = (
+        ax.get_position().height * fig.get_figheight() * POINTS_PER_INCH
+    )
+    fraction = min(safety * label_points / axes_height_points, 0.7)
+    y_top = y_low + (data_top - y_low) / (1.0 - fraction)
+    ax.set_ylim(y_low, y_top)
     return texts
 
 
@@ -278,7 +349,7 @@ def box_jitter(
 
     if annotate and labels:
         data_top = max(float(values.max()) for values in box_values if values.size)
-        add_top_labels(ax, label_positions, labels, data_top, fontsize=8)
+        add_top_labels(ax, label_positions, labels, data_top)
 
     ax.set_xticks(positions)
     ax.set_xticklabels(order)
@@ -298,6 +369,7 @@ def violin_jitter(
     seed: int = 0,
     max_points: int = 3000,
     transform=None,
+    annotate: bool = True,
 ) -> pd.DataFrame:
     """Full violins of value_col per group, with jittered points and median, n labels.
 
@@ -306,7 +378,10 @@ def violin_jitter(
     points so dense groups (tens of thousands of cells) stay visible without
     bloating vector output. transform (for example log10(x + 1)) is applied
     to what is drawn only, not to the returned data. Groups in `order` with
-    no matching rows are skipped but still get an x tick.
+    no matching rows are skipped but still get an x tick. annotate=False
+    skips the "median, n" label above each violin (add_top_labels), for
+    callers that find it too dense even after add_top_labels' own
+    overlap-driven rotation (e.g. very many groups in a narrow panel).
 
     Returns the tidy data actually plotted (all rows, not subsampled): a
     DataFrame with columns [group_col, value_col] restricted to `order` and
@@ -342,15 +417,16 @@ def violin_jitter(
         )
 
         plotted_rows.append(pd.DataFrame({group_col: group, value_col: values}))
-        label_positions.append(pos)
-        labels.append(f"{np.median(values):.3g}\nn={values.size}")
-        data_tops.append(float(drawn.max()))
+        if annotate:
+            label_positions.append(pos)
+            labels.append(f"{np.median(values):.3g}\nn={values.size}")
+            data_tops.append(float(drawn.max()))
 
     ax.set_xticks(np.arange(len(order)))
     ax.set_xticklabels(order)
 
-    if labels:
-        add_top_labels(ax, label_positions, labels, max(data_tops), fontsize=8)
+    if annotate and labels:
+        add_top_labels(ax, label_positions, labels, max(data_tops))
 
     if plotted_rows:
         return pd.concat(plotted_rows, ignore_index=True)

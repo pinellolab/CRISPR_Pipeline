@@ -131,9 +131,13 @@ def plot_qc_violins_by_measurement_set(obs, pct_mito, outdir, save_plots=True):
     order = sorted(obs["batch"].astype(str).unique())
     n_sets = len(order)
     palette = categorical_palette(order)
-    panel_width = max(3, 0.35 * n_sets)
-    fig, axes = plt.subplots(1, len(metrics), figsize=(panel_width * len(metrics), 5), squeeze=False)
-    axes = axes[0]
+    # One panel per row (not side by side): at dense set counts (e.g. 26
+    # measurement sets) a wide single row leaves each violin only a sliver,
+    # which crowds the median/n labels above it even after add_top_labels'
+    # own overlap-driven rotation.
+    panel_width = max(4, 0.6 * n_sets)
+    fig, axes = plt.subplots(len(metrics), 1, figsize=(panel_width, 6 * len(metrics)), squeeze=False)
+    axes = axes[:, 0]
     rotate_labels = n_sets > 8 or any(len(level) > 10 for level in order)
 
     # Subsample each measurement set to at most 3000 cells (seed 0) before
@@ -147,11 +151,11 @@ def plot_qc_violins_by_measurement_set(obs, pct_mito, outdir, save_plots=True):
             "measurement_set": obs["batch"].astype(str),
             column: pd.to_numeric(obs[column], errors="coerce"),
         })
-        violin_jitter(ax, df, column, "measurement_set", order, palette, seed=0)
+        violin_jitter(ax, df, column, "measurement_set", order, palette, seed=0, annotate=True)
         if column == "pct_counts_mt" and np.isfinite(pct_mito):
             ax.axhline(pct_mito, color="black", linestyle="--", linewidth=1, label=f"QC_pct_mito = {pct_mito:g}%")
             # Lower right: the median/n labels already occupy the top of the panel.
-            ax.legend(frameon=False, fontsize=8, loc="lower right")
+            ax.legend(frameon=False, loc="lower right")
         ax.set_ylabel(label)
         ax.set_xlabel("Measurement set")
         if rotate_labels:

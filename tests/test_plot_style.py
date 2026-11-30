@@ -28,13 +28,16 @@ if str(BIN_DIR) not in sys.path:
 
 from plot_style import (
     DAY_COLORS,
+    MIN_FONTSIZE,
     TWO_CATEGORY_COLORS,
     add_top_labels,
+    assert_min_fontsize,
     box_jitter,
     categorical_palette,
     qq_points,
     save_figure,
     set_style,
+    text_boxes_overlap,
     violin_jitter,
 )
 
@@ -51,9 +54,78 @@ def _reset_rc():
 
 def test_set_style_values():
     set_style()
-    assert plt.rcParams["font.size"] == 10
+    assert MIN_FONTSIZE == 14
+    assert plt.rcParams["font.size"] == MIN_FONTSIZE
+    assert plt.rcParams["axes.labelsize"] == MIN_FONTSIZE
+    assert plt.rcParams["axes.titlesize"] == MIN_FONTSIZE
+    assert plt.rcParams["xtick.labelsize"] == MIN_FONTSIZE
+    assert plt.rcParams["ytick.labelsize"] == MIN_FONTSIZE
+    assert plt.rcParams["legend.fontsize"] == MIN_FONTSIZE
     assert plt.rcParams["savefig.dpi"] == 300
     assert plt.rcParams["axes.spines.top"] is False
+
+
+# assert_min_fontsize
+
+
+def test_assert_min_fontsize_passes_at_14pt():
+    fig, ax = plt.subplots()
+    ax.set_title("fine", fontsize=14)
+    ax.text(0.5, 0.5, "also fine", fontsize=20)
+
+    assert_min_fontsize(fig, 14)  # must not raise
+
+
+def test_assert_min_fontsize_fails_below_14pt():
+    fig, ax = plt.subplots()
+    ax.set_title("too small", fontsize=8)
+
+    with pytest.raises(AssertionError):
+        assert_min_fontsize(fig, 14)
+
+
+def test_assert_min_fontsize_ignores_empty_text():
+    fig, ax = plt.subplots()
+    ax.text(0.5, 0.5, "   ", fontsize=1)  # whitespace-only, size would fail
+
+    assert_min_fontsize(fig, 14)  # must not raise
+
+
+# text_boxes_overlap
+
+
+def test_text_boxes_overlap_detects_overlapping_text():
+    fig, ax = plt.subplots()
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    texts = [
+        ax.text(0.5, 0.5, "aaaaaaaaaa", fontsize=14),
+        ax.text(0.5, 0.5, "bbbbbbbbbb", fontsize=14),
+    ]
+    fig.canvas.draw()
+
+    assert text_boxes_overlap(texts) is True
+
+
+def test_text_boxes_overlap_false_for_separated_text():
+    fig, ax = plt.subplots()
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    texts = [
+        ax.text(0.05, 0.05, "a", fontsize=14),
+        ax.text(0.95, 0.95, "b", fontsize=14),
+    ]
+    fig.canvas.draw()
+
+    assert text_boxes_overlap(texts) is False
+
+
+def test_text_boxes_overlap_single_text_is_false():
+    fig, ax = plt.subplots()
+    texts = [ax.text(0.5, 0.5, "solo", fontsize=14)]
+    fig.canvas.draw()
+
+    assert text_boxes_overlap(texts) is False
 
 
 # add_top_labels
@@ -67,6 +139,45 @@ def test_add_top_labels_raises_ylim_to_fit_labels():
 
     assert [t.get_text() for t in texts] == ["2\nn=3", "20\nn=3"]
     assert ax.get_ylim()[1] > 1.0
+
+
+def test_add_top_labels_default_fontsize_is_min_fontsize():
+    _, ax = plt.subplots()
+    ax.set_ylim(0, 1)
+
+    texts = add_top_labels(ax, [0], ["only one"], data_top=1.0)
+
+    assert texts[0].get_fontsize() == MIN_FONTSIZE
+
+
+def test_add_top_labels_rotates_when_labels_would_overlap():
+    # Many adjacent, wide labels in a panel too narrow for them side by
+    # side (but wide enough once rotated): horizontal placement overlaps,
+    # so add_top_labels must switch to rotated labels instead.
+    set_style()
+    fig, ax = plt.subplots(figsize=(7, 4))
+    n = 10
+    positions = list(range(n))
+    labels = [f"{1740 + i}\nn={560 + i}" for i in range(n)]
+    ax.set_xlim(-0.5, n - 0.5)
+    ax.set_ylim(0, 1)
+
+    texts = add_top_labels(ax, positions, labels, data_top=1.0)
+
+    assert all(text.get_rotation() == 90 for text in texts)
+    fig.canvas.draw()
+    assert text_boxes_overlap(texts) is False
+    assert_min_fontsize(fig, 14)
+
+
+def test_add_top_labels_does_not_rotate_when_labels_fit():
+    _fig, ax = plt.subplots(figsize=(8, 5))
+    ax.set_xlim(-0.5, 1.5)
+    ax.set_ylim(0, 1)
+
+    texts = add_top_labels(ax, [0, 1], ["2\nn=3", "20\nn=3"], data_top=1.0)
+
+    assert all(text.get_rotation() == 0 for text in texts)
 
 
 # save_figure
@@ -175,13 +286,14 @@ def test_save_figure_does_not_close_figure(tmp_path):
 
 
 def test_box_jitter_annotates_median_and_n():
+    set_style()
+    fig, ax = plt.subplots()
     df = pd.DataFrame(
         {
             "day": ["d0", "d0", "d0", "d1", "d1", "d1"],
             "value": [1.0, 2.0, 3.0, 10.0, 20.0, 30.0],
         }
     )
-    _, ax = plt.subplots()
 
     plotted = box_jitter(
         ax,
@@ -197,6 +309,8 @@ def test_box_jitter_annotates_median_and_n():
     assert "20\nn=3" in texts
     assert sorted(plotted["day"].unique()) == ["d0", "d1"]
     assert len(plotted) == 6
+    fig.canvas.draw()
+    assert_min_fontsize(fig, 14)
 
 
 def test_box_jitter_handles_missing_group():
@@ -243,6 +357,35 @@ def test_box_jitter_all_empty_returns_empty_frame():
 
 
 def test_violin_jitter_returns_tidy_data():
+    set_style()
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame(
+        {
+            "day": ["d0"] * 20 + ["d1"] * 20,
+            "value": np.concatenate([rng.normal(size=20), rng.normal(10, size=20)]),
+        }
+    )
+    fig, ax = plt.subplots()
+
+    plotted = violin_jitter(
+        ax,
+        df,
+        value_col="value",
+        group_col="day",
+        order=["d0", "d1"],
+        palette=DAY_COLORS,
+    )
+
+    assert sorted(plotted["day"].unique()) == ["d0", "d1"]
+    assert len(plotted) == 40
+    assert len(ax.collections) > 0
+    texts = [t.get_text() for t in ax.texts]
+    assert len(texts) == 2
+    fig.canvas.draw()
+    assert_min_fontsize(fig, 14)
+
+
+def test_violin_jitter_annotate_false_skips_labels():
     rng = np.random.default_rng(0)
     df = pd.DataFrame(
         {
@@ -259,13 +402,11 @@ def test_violin_jitter_returns_tidy_data():
         group_col="day",
         order=["d0", "d1"],
         palette=DAY_COLORS,
+        annotate=False,
     )
 
     assert sorted(plotted["day"].unique()) == ["d0", "d1"]
-    assert len(plotted) == 40
-    assert len(ax.collections) > 0
-    texts = [t.get_text() for t in ax.texts]
-    assert len(texts) == 2
+    assert [t.get_text() for t in ax.texts] == []
 
 
 def test_violin_jitter_subsamples_points():

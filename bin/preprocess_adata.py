@@ -118,7 +118,7 @@ def plot_barcode_rank(
         if selected_rank is not None
         else np.zeros_like(rank, dtype=bool)
     )
-    fig, ax = plt.subplots(figsize=(5, 5))
+    fig, ax = plt.subplots(figsize=(6, 6))
     ax.plot(
         rank[~retained], umis[~retained], marker="o", linestyle="none",
         markersize=2, color="lightgray", alpha=0.6, rasterized=True,
@@ -141,7 +141,7 @@ def plot_barcode_rank(
             f"selected rank = {selected_rank:,}\nRNA UMI threshold ≥ {selected_threshold:,.0f}"
         )
     ax.text(
-        0.98, 0.97, note, transform=ax.transAxes, ha="right", va="top", fontsize=9,
+        0.98, 0.97, note, transform=ax.transAxes, ha="right", va="top", fontsize=14,
         bbox={"boxstyle": "round,pad=0.45", "facecolor": "white", "edgecolor": "#cbd5e1", "alpha": 0.95},
     )
     ax.set(xlabel="Barcode rank", ylabel="RNA UMI counts", title=f"{batch}: applied barcode-rank knee")
@@ -156,7 +156,7 @@ def plot_barcode_rank(
 def plot_filter_steps(snapshots, batch, outpath, knee_context, save_plots=True):
     """Plot the applied knee first, then every downstream cell filter."""
     row_count = len(snapshots) + 1
-    fig, axes = plt.subplots(row_count, 3, figsize=(17, 3.15 * row_count), squeeze=False)
+    fig, axes = plt.subplots(row_count, 3, figsize=(20, 4.6 * row_count), squeeze=False)
 
     knee_df = knee_context["knee_df"]
     selected_rank = knee_context["selected_rank"]
@@ -166,12 +166,18 @@ def plot_filter_steps(snapshots, batch, outpath, knee_context, save_plots=True):
     applied = selected_rank is not None
     tie_note = "\n(includes UMI-threshold ties)" if applied and cells_after != selected_rank else ""
 
+    # Colors match plot_barcode_rank: lightgray background, gray retained,
+    # applied threshold a solid line in the reference project's knee color.
     full_ax = axes[0, 0]
-    full_ax.plot(knee_df["rank"], knee_df["sum_log"], color="#2563eb", linewidth=1.2)
+    full_ax.plot(knee_df["rank"], knee_df["sum_log"], color="lightgray", linewidth=1.2)
     if applied:
-        full_ax.axvline(selected_rank, color="#dc2626", linestyle="--", label="Applied knee")
-        full_ax.axvspan(1, cells_after, color="#22c55e", alpha=0.10, label="Retained")
-        full_ax.legend(frameon=False, fontsize=8)
+        retained_curve_full = knee_df.iloc[:cells_after]
+        full_ax.plot(
+            retained_curve_full["rank"], retained_curve_full["sum_log"],
+            color=SINGLE_COLOR, linewidth=1.2, label="Retained",
+        )
+        full_ax.axvline(selected_rank, color="#D19FC7", linestyle="-", linewidth=1.5, label="Applied knee")
+        full_ax.legend(frameon=False)
     full_ax.set(
         title=f"Before knee: {cells_before:,} barcodes",
         xlabel="Barcode rank",
@@ -181,10 +187,10 @@ def plot_filter_steps(snapshots, batch, outpath, knee_context, save_plots=True):
     retained_ax = axes[0, 1]
     retained_end = cells_after if applied else len(knee_df)
     retained_curve = knee_df.iloc[:retained_end]
-    retained_ax.plot(retained_curve["rank"], retained_curve["sum_log"], color="#16a34a", linewidth=1.2)
+    retained_ax.plot(retained_curve["rank"], retained_curve["sum_log"], color=SINGLE_COLOR, linewidth=1.2)
     if applied:
-        retained_ax.axvline(selected_rank, color="#dc2626", linestyle="--", label="Applied knee")
-        retained_ax.legend(frameon=False, fontsize=8)
+        retained_ax.axvline(selected_rank, color="#D19FC7", linestyle="-", linewidth=1.5, label="Applied knee")
+        retained_ax.legend(frameon=False)
     retained_ax.set(
         title=f"After knee: {cells_after:,} cells retained{tie_note}",
         xlabel="Retained barcode rank",
@@ -200,20 +206,20 @@ def plot_filter_steps(snapshots, batch, outpath, knee_context, save_plots=True):
     )
     summary_ax.text(
         0.5, 0.78, f"{cells_before:,} barcodes before", ha="center", va="center",
-        fontsize=12, fontweight="bold",
+        fontsize=14, fontweight="bold",
         bbox={"boxstyle": "round,pad=0.45", "facecolor": "#dbeafe", "edgecolor": "#2563eb"},
     )
     summary_ax.annotate("", xy=(0.5, 0.56), xytext=(0.5, 0.69), arrowprops={"arrowstyle": "->", "color": "#64748b"})
     summary_ax.text(
         0.5, 0.47, f"QC_barcode_filter = {knee_context['barcode_filter']}\n{threshold}\n{status}",
-        ha="center", va="center", fontsize=9.5,
+        ha="center", va="center", fontsize=14,
         bbox={"boxstyle": "round,pad=0.45", "facecolor": "#f8fafc", "edgecolor": "#94a3b8"},
     )
     summary_ax.annotate("", xy=(0.5, 0.24), xytext=(0.5, 0.34), arrowprops={"arrowstyle": "->", "color": "#64748b"})
     summary_ax.text(
         0.5, 0.14,
         f"{cells_after:,} cells after{tie_note}\n{cells_before - cells_after:,} removed",
-        ha="center", va="center", fontsize=11, fontweight="bold",
+        ha="center", va="center", fontsize=14, fontweight="bold",
         bbox={"boxstyle": "round,pad=0.45", "facecolor": "#dcfce7", "edgecolor": "#16a34a"},
     )
 
@@ -266,7 +272,7 @@ def plot_filter_steps(snapshots, batch, outpath, knee_context, save_plots=True):
         axes[row_index, 0].text(
             0.01, 0.96,
             f"{snapshot['filter_label']} ({status})\nRemoved: {snapshot['removed']:,}",
-            transform=axes[row_index, 0].transAxes, ha="left", va="top", fontsize=8.5,
+            transform=axes[row_index, 0].transAxes, ha="left", va="top", fontsize=14,
             bbox={"boxstyle": "round,pad=0.35", "facecolor": "white", "edgecolor": "#cbd5e1", "alpha": 0.92},
         )
     fig.suptitle(f"{batch}: sequential RNA cell-filter impact", fontsize=15, y=0.999)
@@ -299,12 +305,12 @@ def add_filter_bounds(ax, snapshot, show_legend=False, display_xlim=None):
             else:
                 ax.axvline(bound, color="black", linestyle="--", linewidth=1.5, label=resolved_label)
     if show_legend and (snapshot.get("lower_label") or snapshot.get("upper_label")):
-        ax.legend(frameon=False, fontsize=8, loc="best")
+        ax.legend(frameon=False, loc="best")
 
 
 def plot_filter_flow(flow, batch, outpath, save_plots=True):
     """Render one explicit before → filter → after row per QC step."""
-    fig, axes = plt.subplots(len(flow), 1, figsize=(16, max(4, 2.25 * len(flow))), squeeze=False)
+    fig, axes = plt.subplots(len(flow), 1, figsize=(19, max(5, 3.0 * len(flow))), squeeze=False)
     for row_index, (_, step) in enumerate(flow.iterrows()):
         ax = axes[row_index, 0]
         ax.set_xlim(0, 1)
@@ -317,21 +323,21 @@ def plot_filter_flow(flow, batch, outpath, save_plots=True):
         after_color = "#dcfce7" if removed == 0 else "#fef3c7"
         ax.text(
             0.12, 0.5, f"{before:,}\ncells before", ha="center", va="center",
-            fontsize=11, fontweight="bold",
+            fontsize=14, fontweight="bold",
             bbox={"boxstyle": "round,pad=0.5", "facecolor": "#dbeafe", "edgecolor": "#2563eb"},
         )
         ax.annotate("", xy=(0.31, 0.5), xytext=(0.21, 0.5), arrowprops={"arrowstyle": "->", "color": "#64748b"})
         ax.text(
             0.5, 0.5,
             f"Step {int(step['step_order'])}: {step['filter_label']}\n{step['threshold']}\n{status}",
-            ha="center", va="center", fontsize=9.5,
+            ha="center", va="center", fontsize=14,
             bbox={"boxstyle": "round,pad=0.45", "facecolor": "#f8fafc", "edgecolor": "#94a3b8"},
         )
         ax.annotate("", xy=(0.79, 0.5), xytext=(0.69, 0.5), arrowprops={"arrowstyle": "->", "color": "#64748b"})
         ax.text(
             0.88, 0.5,
             f"{after:,}\ncells after\n{removed:,} removed ({float(step['removed_percent']):.2f}%)",
-            ha="center", va="center", fontsize=10.5, fontweight="bold",
+            ha="center", va="center", fontsize=14, fontweight="bold",
             bbox={"boxstyle": "round,pad=0.5", "facecolor": after_color, "edgecolor": "#16a34a"},
         )
     fig.suptitle(f"{batch}: RNA QC filtering flow (pipeline order)", fontsize=15)
@@ -346,7 +352,7 @@ def plot_qc_distributions(obs, limits, fixed_limits, mad_counts, batch, outpath,
         ("log1p_n_genes_by_counts", "Log1p detected genes", limits["n_genes"]),
         ("pct_counts_mt", "Mitochondrial counts (%)", (np.nan, np.nan, -np.inf, np.inf)),
     ]
-    fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
+    fig, axes = plt.subplots(1, 3, figsize=(17, 5.5))
     long_rows = []
     for ax, (column, label, (_median, _mad, lower, upper)) in zip(axes, specs):
         values = pd.to_numeric(obs[column], errors="coerce").dropna()
@@ -381,7 +387,7 @@ def plot_scrublet_scores(scores, predicted, threshold, batch, outpath, save_plot
     scores = np.asarray(scores, dtype=float)
     predicted = np.asarray(predicted, dtype=bool)
     singlet_color, doublet_color = TWO_CATEGORY_COLORS
-    fig, ax = plt.subplots(figsize=(8, 5))
+    fig, ax = plt.subplots(figsize=(9, 6))
     ax.hist(scores[~predicted], bins=60, color=singlet_color, alpha=0.85, label="Singlet calls")
     if predicted.any():
         ax.hist(scores[predicted], bins=60, color=doublet_color, alpha=0.8, label="Doublet calls")

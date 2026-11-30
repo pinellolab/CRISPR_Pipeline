@@ -5,9 +5,12 @@ from argparse import Namespace
 from pathlib import Path
 
 import anndata as ad
+import matplotlib
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.colors import to_hex, to_rgba
+from plot_style import assert_min_fontsize, text_boxes_overlap
 from scipy import sparse
 
 
@@ -356,3 +359,216 @@ def test_post_concat_qc_violins_has_long_format_data_per_measurement_set(tmp_pat
         "n_genes_by_counts",
         "pct_counts_mt",
     }
+
+
+def _capture_figs_before_close(monkeypatch):
+    """Monkeypatch plt.close to record each figure instead of closing it.
+
+    The production plot_* functions always close their own figure at the
+    end; this lets a test still inspect it afterwards (fonts, colors, and
+    any renderer-dependent measurement such as text_boxes_overlap, which
+    needs a live renderer that an actual plt.close tears down).
+    """
+    captured = []
+
+    def spy_close(*args, **kwargs):
+        if args and hasattr(args[0], "savefig"):
+            captured.append(args[0])
+
+    monkeypatch.setattr(matplotlib.pyplot, "close", spy_close)
+    return captured
+
+
+def test_plot_barcode_rank_meets_min_fontsize(tmp_path, monkeypatch):
+    captured = _capture_figs_before_close(monkeypatch)
+    umis = np.linspace(500, 5, 200)
+    knee_df = pd.DataFrame(
+        {"rank": np.arange(1, 201), "sum": umis, "sum_log": np.log1p(umis)}
+    )
+
+    MODULE.plot_barcode_rank(
+        knee_df,
+        None,
+        None,
+        selected_rank=50,
+        batch="B1",
+        outpath=tmp_path / "knee.png",
+        barcode_filter="knee",
+        selected_threshold=float(umis[49]),
+        save_plots=False,
+    )
+
+    assert len(captured) == 1
+    assert_min_fontsize(captured[0], 14)
+
+
+def test_plot_qc_distributions_meets_min_fontsize(tmp_path, monkeypatch):
+    captured = _capture_figs_before_close(monkeypatch)
+    rng = np.random.default_rng(0)
+    obs = pd.DataFrame(
+        {
+            "log1p_total_counts": rng.normal(7, 1, 200),
+            "log1p_n_genes_by_counts": rng.normal(6, 0.8, 200),
+            "pct_counts_mt": rng.gamma(2, 3, 200),
+        }
+    )
+    limits = {"total_counts": (7, 1, 5, 9), "n_genes": (6, 0.8, 4, 8)}
+    fixed_limits = {
+        "log1p_total_counts": (np.log1p(500), np.inf),
+        "log1p_n_genes_by_counts": (-np.inf, np.inf),
+        "pct_counts_mt": (-np.inf, np.inf),
+    }
+
+    MODULE.plot_qc_distributions(
+        obs,
+        limits,
+        fixed_limits,
+        {"log1p_total_counts": 5, "log1p_n_genes_by_counts": 5, "pct_counts_mt": 0},
+        "B1",
+        tmp_path / "qc.png",
+        save_plots=False,
+    )
+
+    assert len(captured) == 1
+    assert_min_fontsize(captured[0], 14)
+
+
+def test_plot_scrublet_scores_meets_min_fontsize(tmp_path, monkeypatch):
+    captured = _capture_figs_before_close(monkeypatch)
+    rng = np.random.default_rng(0)
+    scores = rng.beta(2, 8, 300)
+    predicted = scores > 0.3
+
+    MODULE.plot_scrublet_scores(
+        scores, predicted, 0.3, "B1", tmp_path / "scrublet.png", save_plots=False
+    )
+
+    assert len(captured) == 1
+    assert_min_fontsize(captured[0], 14)
+
+
+def test_plot_filter_flow_meets_min_fontsize(tmp_path, monkeypatch):
+    captured = _capture_figs_before_close(monkeypatch)
+    flow = pd.DataFrame(
+        [
+            {
+                "measurement_set": "B1",
+                "step_order": 1,
+                "filter_name": "barcode_filter",
+                "filter_label": "QC_barcode_filter = knee",
+                "threshold": "rank <= 50",
+                "applied": True,
+                "cells_before": 100,
+                "cells_after": 50,
+                "cells_removed": 50,
+                "removed_percent": 50.0,
+                "retained_percent_of_input": 50.0,
+            },
+            {
+                "measurement_set": "B1",
+                "step_order": 2,
+                "filter_name": "total RNA UMIs",
+                "filter_label": "QC_min_counts_per_cell",
+                "threshold": "total_counts >= 10",
+                "applied": True,
+                "cells_before": 50,
+                "cells_after": 45,
+                "cells_removed": 5,
+                "removed_percent": 10.0,
+                "retained_percent_of_input": 45.0,
+            },
+        ]
+    )
+
+    MODULE.plot_filter_flow(flow, "B1", tmp_path / "flow.png", save_plots=False)
+
+    assert len(captured) == 1
+    assert_min_fontsize(captured[0], 14)
+
+
+def test_plot_filter_steps_meets_min_fontsize_and_knee_row_is_grayscale_or_knee_pink(
+    tmp_path, monkeypatch
+):
+    captured = _capture_figs_before_close(monkeypatch)
+    rng = np.random.default_rng(0)
+    umis = np.linspace(200, 5, 100)
+    knee_df = pd.DataFrame(
+        {"rank": np.arange(1, 101), "sum": umis, "sum_log": np.log1p(umis)}
+    )
+    before = rng.normal(100, 10, 60)
+    after = before[:50]
+    snapshot = {
+        "filter_label": "QC_min_counts_per_cell",
+        "metric_label": "total RNA UMIs",
+        "values_before": before,
+        "values_after": after,
+        "lower": 80.0,
+        "upper": np.inf,
+        "bound_kind": "fixed",
+        "lower_label": "Fixed minimum (80)",
+        "upper_label": None,
+        "applied": True,
+        "removed": 10,
+        "cells_before": 60,
+        "cells_after": 50,
+    }
+    knee_context = {
+        "knee_df": knee_df,
+        "selected_rank": 60,
+        "selected_threshold": float(umis[59]),
+        "cells_before": 100,
+        "cells_after": 60,
+        "barcode_filter": "knee",
+    }
+
+    MODULE.plot_filter_steps(
+        [snapshot], "B1", tmp_path / "steps.png", knee_context, save_plots=False
+    )
+
+    assert len(captured) == 1
+    fig = captured[0]
+    assert_min_fontsize(fig, 14)
+
+    allowed_hex = {"#d19fc7"}
+    full_ax, retained_ax = fig.axes[0], fig.axes[1]
+    for ax in (full_ax, retained_ax):
+        for line in ax.lines:
+            color = to_hex(to_rgba(line.get_color()))
+            r, g, b, _alpha = to_rgba(line.get_color())
+            is_grayscale = abs(r - g) < 1e-6 and abs(g - b) < 1e-6
+            assert is_grayscale or color in allowed_hex, (
+                f"non-grayscale, non-knee-pink line color in knee row: {color}"
+            )
+
+
+def test_post_concat_qc_violins_stays_legible_at_26_measurement_sets(
+    tmp_path, monkeypatch
+):
+    captured = _capture_figs_before_close(monkeypatch)
+    rng = np.random.default_rng(0)
+    sets = [f"SET_{i:02d}" for i in range(26)]
+    rows = []
+    for name in sets:
+        n = int(rng.integers(200, 400))
+        rows.append(
+            pd.DataFrame(
+                {
+                    "batch": name,
+                    "total_counts": rng.lognormal(7.5, 0.6, n),
+                    "n_genes_by_counts": rng.lognormal(6.5, 0.4, n),
+                    "pct_counts_mt": rng.gamma(2, 3, n),
+                }
+            )
+        )
+    obs = pd.concat(rows, ignore_index=True)
+
+    CONCAT_MODULE.plot_qc_violins_by_measurement_set(
+        obs, 15.0, tmp_path, save_plots=False
+    )
+
+    assert len(captured) == 1
+    fig = captured[0]
+    fig.canvas.draw()
+    assert_min_fontsize(fig, 14)
+    for ax in fig.axes:
+        assert text_boxes_overlap(list(ax.texts)) is False
