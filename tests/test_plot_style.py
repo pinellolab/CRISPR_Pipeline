@@ -29,10 +29,12 @@ if str(BIN_DIR) not in sys.path:
 from plot_style import (
     DAY_COLORS,
     LIGHT_CATEGORY_EDGE_COLOR,
+    LIGHT_CATEGORY_EDGE_WIDTH,
     MIN_FONTSIZE,
     TWO_CATEGORY_COLORS,
     add_top_labels,
     assert_min_fontsize,
+    bar_edge_kwargs,
     box_jitter,
     categorical_palette,
     light_first_order,
@@ -481,6 +483,16 @@ def test_scatter_edge_kwargs_only_for_the_light_two_category_color():
 
     assert scatter_edge_kwargs(TWO_CATEGORY_COLORS[1]) == {}
     assert scatter_edge_kwargs("#1f77b4") == {}
+
+
+def test_bar_edge_kwargs_only_for_the_light_two_category_color():
+    light_kwargs = bar_edge_kwargs(TWO_CATEGORY_COLORS[0])
+    assert light_kwargs["edgecolor"] == LIGHT_CATEGORY_EDGE_COLOR
+    assert light_kwargs["linewidth"] == LIGHT_CATEGORY_EDGE_WIDTH
+    assert light_kwargs["linewidth"] > 0
+
+    assert bar_edge_kwargs(TWO_CATEGORY_COLORS[1]) == {}
+    assert bar_edge_kwargs("#1f77b4") == {}
 
 
 def test_light_first_order_puts_the_light_color_first():

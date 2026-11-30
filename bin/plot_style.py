@@ -511,6 +511,27 @@ def scatter_edge_kwargs(color: str) -> dict:
     return {}
 
 
+def bar_edge_kwargs(color: str) -> dict:
+    """Bar edge kwargs that keep a light two-category bar visible on white.
+
+    Mirrors scatter_edge_kwargs for bar()/barh(), which take the singular
+    "edgecolor"/"linewidth" keys rather than scatter()'s plural
+    "edgecolors"/"linewidths": TWO_CATEGORY_COLORS[0] ("#CCCCCC") gets a
+    thin mid-gray edge so its bars stay visible against a white figure
+    background; any other color (including TWO_CATEGORY_COLORS[1]) returns
+    an empty dict, left exactly as drawn before.
+
+    Callers merge this into their own default bar()/barh() kwargs, e.g.
+    ``ax.barh(..., color=color, **bar_edge_kwargs(color))``.
+    """
+    if color == TWO_CATEGORY_COLORS[0]:
+        return {
+            "edgecolor": LIGHT_CATEGORY_EDGE_COLOR,
+            "linewidth": LIGHT_CATEGORY_EDGE_WIDTH,
+        }
+    return {}
+
+
 def light_first_order(levels: Sequence[str], palette: dict) -> list:
     """Sort levels so the light two-category color draws first (dark on top).
 
