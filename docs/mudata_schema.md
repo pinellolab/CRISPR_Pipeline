@@ -70,6 +70,9 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | guide.obs | num_expressed_guides | integer | Always | Number of guides with at least one raw guide UMI in the cell; this is not the number of assigned guides. | create_mdata.py |
 | guide.obs | total_guide_umis | integer | Always | Sum of raw guide UMIs in the cell; this is not derived from guide_assignment. | create_mdata.py |
 | MuData.obs and modality obs | assigned_guides_before_qc | integer | After guide assignment | Number of nonzero calls in guide.layers['guide_assignment'] before applying GUIDE_ASSIGNMENT_max_guides_per_cell. | filter_guide_assignment_qc.py |
+| guide.obs | n_guides_assigned | integer | GUIDE_ASSIGNMENT_method = 'pysceptre' | Number of guides pysceptre's mixture model assigned to the cell (nonzero entries of guide.layers['guide_assignment']). | assign_grnas_pysceptre.py |
+| MuData.obs and modality obs | clone_status | categorical | After clone detection (ENABLE_CLONE_REMOVAL) | Clone call for the cell: non_clonal, clonal_retained, clonal_removed, ambiguous_retained or ambiguous_removed. Written for every kept cell, including under CLONE_REMOVAL_action = 'mark_only'. | remove_clonal_cells.py |
+| MuData.obs and modality obs | is_clonal | boolean | After clone detection (ENABLE_CLONE_REMOVAL) | True when the cell's clone_size is at least CLONE_REMOVAL_min_clone_size. | remove_clonal_cells.py |
 | hashing.obs | batch | categorical | Hashing only | Input batch label for each hashtag-count row. | Hash mapping |
 | hashing.obs | concat_batch | categorical | Hashing after concatenation | Measurement-set/source label added during concatenation. | hashing_concat.py |
 | hashing.obs | cluster_id | integer/string | Hashing after demultiplexing | Demultiplexing cluster assigned from the HTO report. | demultiplex_filter.py |
@@ -199,6 +202,8 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | guide.uns | moi | one-element string array | Always | Recorded or inferred multiplicity-of-infection class: high or low. | create_mdata.py |
 | MuData.uns | pairs_to_test | DataFrame | Inference preparation only | Requested guide-gene pairs with guide_id and gene_id; used by SCEPTRE and native PerTurbo local/cis inference. | prepare_inference.py |
 | MuData.uns | guide_assignment_cell_filter | dictionary | After guide-assignment QC | Threshold and aggregate before/after cell counts for the maximum-assigned-guide filter. | filter_guide_assignment_qc.py |
+| MuData.uns | pysceptre_assignment | dictionary | GUIDE_ASSIGNMENT_method = 'pysceptre' | pysceptre guide-assignment settings: pysceptre_version, probability_threshold, n_nonzero_cells_cutoff, backup_threshold, categorical_covariates, design (column names) and n_jobs. | assign_grnas_pysceptre.py |
+| MuData.uns | inference_method | string | INFERENCE_method = 'pysceptre' | Inference method that wrote the result tables in this MuData; 'pysceptre' for the pysceptre branch. | inference_pysceptre.py |
 | MuData.uns | hto_post_clone_filter | dictionary | Hashing after clone filtering | Post-clone HTO support threshold, singlet policy, and aggregate before/after cell counts. | filter_hto_post_clone.py |
 | MuData.uns | external_covariates | list of strings | Checkpoint continuation | Names of validated external_* covariates included in the continued MuData. | prepare_external_mudata.py |
 | MuData.uns | preinference_parent_sha256 | SHA-256 string | Checkpoint continuation | Hash of the immutable parent checkpoint MuData used for this continuation. | prepare_external_mudata.py |

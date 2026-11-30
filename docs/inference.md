@@ -126,6 +126,27 @@ perturbation eligibility. Raw counts and assignment layers remain unchanged.
 
 `pysceptre` runs the Python port of SCEPTRE (`bin/inference_pysceptre.py`) on the predefined-pairs or cis pair universe, using the same `mudata_inference_input.h5mu` and `inference_mode.json` (MOI, control group) as the R SCEPTRE and PerTurbo branches; the NTC calibration subworkflow and the IGVF export package are not available for this method (both require `INFERENCE_method` `default` or `sceptre,perturbo`). Per-element tests use the union of a target's guides' assigned cells; `INFERENCE_PYSCEPTRE_per_guide=true` (default) additionally tests each targeting guide on its own cells as a singleton target. A matched calibration pass regroups non-targeting guides into synthetic targets (`INFERENCE_PYSCEPTRE_calibration_group_size` guides per group, `INFERENCE_PYSCEPTRE_calibration_groups_per_gene` groups per tested response gene) and reports them under `pysceptre_inference/calibration_summary.tsv`. It reuses `INFERENCE_SCEPTRE_side` and `INFERENCE_SCEPTRE_resampling_approximation` from the R SCEPTRE settings above rather than duplicating them.
 
+
+`GUIDE_ASSIGNMENT_method='pysceptre'` calls guides with the same engine. It runs once on the whole-run MuData, not per measurement set, so the mixture model conditions on the covariates in `GUIDE_ASSIGNMENT_PYSCEPTRE_covariates` (a comma-separated list of `obs` columns, default `batch`), and writes the `guide_assignment` layer like the other callers. `GUIDE_ASSIGNMENT_PYSCEPTRE_probability_threshold`, `_n_nonzero_cells_cutoff` and `_backup_threshold` follow pysceptre's mixture-assignment arguments.
+
+### Software environment
+
+No container is built for pysceptre. `guide_assignment_pysceptre` and `inference_pysceptre` declare `conda "modules/local/guide_assignment_pysceptre/environment.yml"`, which pins pysceptre to a commit (it has no PyPI release yet). With conda enabled, Nextflow builds that environment on first use. To reuse a prebuilt environment while the rest of the pipeline runs in containers, add to your site config:
+
+```groovy
+process {
+    withName: 'guide_assignment_pysceptre|inference_pysceptre' {
+        conda = '/path/to/pysceptre_env'   // built from environment.yml
+        container = null                   // run these two processes outside the container
+    }
+}
+conda {
+    enabled = true
+}
+```
+
+Both scripts fork `task.cpus` single-threaded workers, so request CPUs for these two processes accordingly.
+
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `INFERENCE_PYSCEPTRE_min_cells_per_target` | `50` | Minimum cells carrying a target's (or, per-guide, one guide's) assigned guides for pysceptre to test it; below this the target is reported `below_min_cells`. |

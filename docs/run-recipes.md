@@ -115,6 +115,6 @@ Put assay-specific settings in a reviewed dataset config or params file rather t
 | Dual-guide | `DUAL_GUIDE=true`, guide pairs and non-targeting controls represented in metadata; inspect the post-collapse cell count. |
 | Base editing | `is_BaseEditing=true` and, for the streaming mapper, `BASEEDITING_method='flash'`; inspect guide length/tolerance/orientation against reads. |
 | Low MOI | `Multiplicity_of_infection='low'`; verify non-targeting controls exist for the default control-anchored contrast. |
-| Guide calling | `GUIDE_ASSIGNMENT_method='sceptre'` or `'cleanser'`; for CLEANSER choose the actual capture method (`crop-seq` or `direct-capture`). |
+| Guide calling | `GUIDE_ASSIGNMENT_method='sceptre'`, `'cleanser'` or `'pysceptre'`; for CLEANSER choose the actual capture method (`crop-seq` or `direct-capture`); for pysceptre set the assignment covariates with `GUIDE_ASSIGNMENT_PYSCEPTRE_covariates` (see [inference](inference.md)). |
 
 All options and defaults are in the [configuration guide](configuration.md). Record scientific and computational choices in the run's resolved configuration.
