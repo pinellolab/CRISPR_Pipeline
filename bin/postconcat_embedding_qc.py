@@ -24,7 +24,9 @@ from plot_style import (
     SINGLE_COLOR,
     TWO_CATEGORY_COLORS,
     categorical_palette,
+    light_first_order,
     save_figure,
+    scatter_edge_kwargs,
     set_style,
 )
 
@@ -366,6 +368,30 @@ def build_embedding_data(adata, basis, colors, seed=0, max_cells=200_000):
     return data
 
 
+def draw_categorical_embedding_panel(ax, xy, values, palette, size=5, basis="umap"):
+    """Manual per-category scatter for a two-category-colored embedding panel.
+
+    sc.pl.embedding has no per-category marker styling, so a panel whose
+    resolved palette is exactly the light/dark two-category palette (e.g.
+    is_clonal, or any categorical colour key with only 2 observed levels)
+    is drawn by hand instead: light_first_order draws TWO_CATEGORY_COLORS[0]
+    first and TWO_CATEGORY_COLORS[1] on top of it, and scatter_edge_kwargs
+    gives the light category a thin mid-gray edge so it stays visible
+    against the white background (controller ruling R21).
+    """
+    prefix = "PC" if basis == "pca" else basis.upper()
+    for level in light_first_order(palette.keys(), palette):
+        mask = values == level
+        scatter_kwargs = {"linewidths": 0, **scatter_edge_kwargs(palette[level])}
+        ax.scatter(
+            xy[mask, 0], xy[mask, 1], s=size, color=palette[level], label=level,
+            rasterized=True, **scatter_kwargs,
+        )
+    ax.set_xlabel(f"{prefix}1")
+    ax.set_ylabel(f"{prefix}2")
+    ax.legend(frameon=False, markerscale=2, bbox_to_anchor=(1.01, 1), loc="upper left")
+
+
 def faceted_measurement_pca(temp, args):
     save_plots = getattr(args, "save_plots", True)
     labels = sorted(temp.obs[args.batch_key].astype(str).unique())
@@ -379,8 +405,9 @@ def faceted_measurement_pca(temp, args):
     for ax, label in zip(axes.ravel(), labels):
         selected = values == label
         ax.scatter(xy[:, 0], xy[:, 1], s=.35, c="lightgray", alpha=.12, linewidths=0, rasterized=True)
+        facet_kwargs = {"linewidths": 0, **scatter_edge_kwargs(palette[label])}
         ax.scatter(xy[selected, 0], xy[selected, 1], s=.8, color=palette[label], alpha=.6,
-                   linewidths=0, rasterized=True)
+                   rasterized=True, **facet_kwargs)
         ax.set_title(f"{label}, n={selected.sum():,}")
         ax.set_xlabel('PC1')
         ax.set_ylabel('PC2')
@@ -399,10 +426,11 @@ def faceted_measurement_pca(temp, args):
     # retained high-quality cell is shown and colored by measurement set.
     fig, ax = plt.subplots(figsize=(8, 8))
     order = np.random.default_rng(args.seed).permutation(temp.n_obs)
-    for label in labels:
+    for label in light_first_order(labels, palette):
         selected = order[values[order] == label]
+        pooled_kwargs = {"linewidths": 0, **scatter_edge_kwargs(palette[label])}
         ax.scatter(xy[selected, 0], xy[selected, 1], s=1.2, color=palette[label], alpha=.48,
-                   linewidths=0, rasterized=True, label=f'{label} (n={len(selected):,})')
+                   rasterized=True, label=f'{label} (n={len(selected):,})', **pooled_kwargs)
     ax.set(xlabel='PC1', ylabel='PC2',
            title=f"{args.stage}: all n={temp.n_obs:,} high-quality cells colored by measurement set")
     if len(labels) <= 20:
@@ -592,12 +620,22 @@ def embedding_plots(raw, obs, args):
             if _is_categorical_key(series):
                 temp.obs[key] = series.astype(str).astype('category')
             palette, legend_loc, note = resolve_embedding_palette(key, temp.obs[key])
-            embedding_kwargs = dict(basis=basis, color=key, ax=ax, show=False, size=5, legend_loc=legend_loc)
-            if not _is_categorical_key(temp.obs[key]):
-                embedding_kwargs["cmap"] = CMAP_POSITIVE
-            elif palette is not None:
-                embedding_kwargs["palette"] = palette
-            sc.pl.embedding(temp, **embedding_kwargs)
+            two_category = palette is not None and set(palette.values()) == set(TWO_CATEGORY_COLORS)
+            if two_category:
+                # sc.pl.embedding has no per-category marker styling, so the
+                # light/dark two-category palette is drawn by hand instead
+                # (light drawn first, with a visible edge; ruling R21).
+                xy = temp.obsm[f"X_{basis}"][:, :2]
+                values = temp.obs[key].astype(str).to_numpy()
+                draw_categorical_embedding_panel(ax, xy, values, palette, size=5, basis=basis)
+                ax.set_title(key)
+            else:
+                embedding_kwargs = dict(basis=basis, color=key, ax=ax, show=False, size=5, legend_loc=legend_loc)
+                if not _is_categorical_key(temp.obs[key]):
+                    embedding_kwargs["cmap"] = CMAP_POSITIVE
+                elif palette is not None:
+                    embedding_kwargs["palette"] = palette
+                sc.pl.embedding(temp, **embedding_kwargs)
             if note:
                 ax.text(0.02, 0.98, note, transform=ax.transAxes, ha="left", va="top", fontsize=MIN_FONTSIZE)
         for ax in axes.ravel()[len(colors):]:

@@ -144,29 +144,24 @@ def test_run_completed(embedding_run):
     assert result["status"] == "completed"
 
 
-@pytest.mark.parametrize(
-    "stem",
-    [
-        "normalization_check",
-        "highly_variable_genes",
-        "pca_variance_ratio",
-        "umap_qc_panel",
-    ],
-)
+RESTYLED_STEMS = [
+    "normalization_check",
+    "highly_variable_genes",
+    "pca_variance_ratio",
+    "umap_qc_panel",
+    "pca_qc_panel",
+    "pca_by_measurement_set",
+    "pca_measurement_sets_colored",
+]
+
+
+@pytest.mark.parametrize("stem", RESTYLED_STEMS)
 def test_restyled_plots_have_png_pdf_and_data_siblings(embedding_run, stem):
     outdir, _result, _figs, _palettes = embedding_run
     _assert_siblings(outdir, stem)
 
 
-@pytest.mark.parametrize(
-    "stem",
-    [
-        "normalization_check",
-        "highly_variable_genes",
-        "pca_variance_ratio",
-        "umap_qc_panel",
-    ],
-)
+@pytest.mark.parametrize("stem", RESTYLED_STEMS)
 def test_restyled_plots_meet_the_minimum_fontsize(embedding_run, stem):
     _outdir, _result, figs, _palettes = embedding_run
     fig = figs[stem]
@@ -180,6 +175,36 @@ def test_26_level_categorical_gets_distinct_colours(embedding_run):
     assert palette is not None
     assert len(palette) == N_CATEGORY_LEVELS
     assert len(set(palette.values())) == N_CATEGORY_LEVELS
+
+
+def test_two_level_panel_draws_light_category_first_with_a_visible_edge(embedding_run):
+    """The near-invisible light category must draw first (dark on top) and get
+    a non-white edge in the rendered umap_qc_panel, not just in the palette.
+
+    The two-level batch key uses the two-category palette.
+    """
+    import matplotlib.colors as mcolors
+    from plot_style import LIGHT_CATEGORY_EDGE_COLOR
+
+    _outdir, _result, figs, _palettes = embedding_run
+    fig = figs["umap_qc_panel"]
+    ax = next(a for a in fig.get_axes() if a.get_title() == "batch")
+    collections = ax.collections
+    assert len(collections) >= 2, "expected one scatter collection per batch level"
+
+    light_collection, dark_collection = collections[0], collections[1]
+    assert np.allclose(
+        light_collection.get_facecolor()[0], mcolors.to_rgba(TWO_CATEGORY_COLORS[0])
+    )
+    assert np.allclose(
+        dark_collection.get_facecolor()[0], mcolors.to_rgba(TWO_CATEGORY_COLORS[1])
+    )
+
+    light_edge = light_collection.get_edgecolor()[0]
+    assert not np.allclose(light_edge[:3], [1.0, 1.0, 1.0]), (
+        "light category edge must not be white"
+    )
+    assert np.allclose(light_edge[:3], mcolors.to_rgb(LIGHT_CATEGORY_EDGE_COLOR))
 
 
 def test_resolve_embedding_palette_overflow_falls_back_without_crashing():

@@ -29,6 +29,13 @@ DAY_COLORS = {"d0": "#A6A6A6", "d1": "#CFC23A", "d2": "#D9782D", "d3": "#9E2B3E"
 # Two-category palette (e.g. control vs test, not significant vs significant).
 TWO_CATEGORY_COLORS = ("#CCCCCC", "#404040")
 
+# TWO_CATEGORY_COLORS[0] ("#CCCCCC") is nearly invisible against a white
+# figure background in scatter/embedding panels (controller ruling R21);
+# scatter_edge_kwargs gives it a thin mid-gray edge instead of changing the
+# fill color.
+LIGHT_CATEGORY_EDGE_COLOR = "#808080"
+LIGHT_CATEGORY_EDGE_WIDTH = 0.3
+
 # Single-colored plots.
 SINGLE_COLOR = "gray"
 
@@ -481,3 +488,42 @@ def categorical_palette(levels: Sequence[str]) -> dict:
     else:
         raise ValueError(f"categorical_palette supports at most 40 levels, got {n}")
     return dict(zip(levels, colors))
+
+
+def scatter_edge_kwargs(color: str) -> dict:
+    """Marker edge kwargs that keep a light two-category point visible on white.
+
+    TWO_CATEGORY_COLORS[0] ("#CCCCCC") is near-invisible on a white figure
+    background; this returns scatter() kwargs (edgecolors, linewidths) that
+    give it a thin mid-gray edge instead. Any other color, including
+    TWO_CATEGORY_COLORS[1] ("#404040"), returns an empty dict: its fill
+    already has enough contrast and is left exactly as drawn before.
+
+    Callers merge this into their own default scatter kwargs, e.g.
+    ``{"linewidths": 0, **scatter_edge_kwargs(color)}``, so only the light
+    color's call gets an edge.
+    """
+    if color == TWO_CATEGORY_COLORS[0]:
+        return {
+            "edgecolors": LIGHT_CATEGORY_EDGE_COLOR,
+            "linewidths": LIGHT_CATEGORY_EDGE_WIDTH,
+        }
+    return {}
+
+
+def light_first_order(levels: Sequence[str], palette: dict) -> list:
+    """Sort levels so the light two-category color draws first (dark on top).
+
+    A caller that scatters one category at a time, in this order, paints
+    TWO_CATEGORY_COLORS[0]'s low-contrast points first and
+    TWO_CATEGORY_COLORS[1]'s points on top of them, rather than risking the
+    dark, higher-contrast points being drawn first and then obscured by
+    later light ones. Levels whose resolved color is not
+    TWO_CATEGORY_COLORS[0] (including levels missing from `palette`) keep
+    their original relative order; the sort is stable.
+    """
+    levels = list(levels)
+    return sorted(
+        levels,
+        key=lambda level: 0 if palette.get(level) == TWO_CATEGORY_COLORS[0] else 1,
+    )

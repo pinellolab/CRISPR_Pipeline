@@ -28,14 +28,17 @@ if str(BIN_DIR) not in sys.path:
 
 from plot_style import (
     DAY_COLORS,
+    LIGHT_CATEGORY_EDGE_COLOR,
     MIN_FONTSIZE,
     TWO_CATEGORY_COLORS,
     add_top_labels,
     assert_min_fontsize,
     box_jitter,
     categorical_palette,
+    light_first_order,
     qq_points,
     save_figure,
+    scatter_edge_kwargs,
     set_style,
     text_boxes_overlap,
     violin_jitter,
@@ -462,6 +465,34 @@ def test_categorical_palette_sizes():
 
     with pytest.raises(ValueError):
         categorical_palette([f"g{i}" for i in range(41)])
+
+
+# scatter_edge_kwargs / light_first_order
+
+
+def test_scatter_edge_kwargs_only_for_the_light_two_category_color():
+    light_kwargs = scatter_edge_kwargs(TWO_CATEGORY_COLORS[0])
+    assert light_kwargs["edgecolors"] == LIGHT_CATEGORY_EDGE_COLOR
+    assert (
+        light_kwargs["edgecolors"] != "#FFFFFF"
+        and light_kwargs["edgecolors"] != "white"
+    )
+    assert light_kwargs["linewidths"] > 0
+
+    assert scatter_edge_kwargs(TWO_CATEGORY_COLORS[1]) == {}
+    assert scatter_edge_kwargs("#1f77b4") == {}
+
+
+def test_light_first_order_puts_the_light_color_first():
+    palette = {"False": TWO_CATEGORY_COLORS[0], "True": TWO_CATEGORY_COLORS[1]}
+
+    assert light_first_order(["True", "False"], palette) == ["False", "True"]
+    assert light_first_order(["False", "True"], palette) == ["False", "True"]
+
+
+def test_light_first_order_is_a_no_op_without_the_light_color():
+    palette = categorical_palette(["x", "y", "z"])
+    assert light_first_order(["z", "y", "x"], palette) == ["z", "y", "x"]
 
 
 # qq_points
