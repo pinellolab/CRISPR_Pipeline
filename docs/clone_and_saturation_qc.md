@@ -39,11 +39,38 @@ writes every assignment to an audit table.
 
 Actions are:
 
-- `mark_only`: preserve every cell and annotate the retained MuData.
+- `mark_only`: preserve every cell, including ambiguous ones, and annotate
+  the retained MuData with each cell's clone status instead of removing
+  anything.
 - `drop_clonal`: remove every member of clone groups at least
   `CLONE_REMOVAL_min_clone_size`, plus ambiguous cells.
 - `keep_representative`: retain the cell with the largest RNA UMI total in
   each detected clone and remove its other members plus ambiguous cells.
+
+### Obs annotations
+
+Every retained cell in `obs`, `gene.obs`, and `guide.obs` of the output
+MuData gets:
+
+- `clone_id`: the detected clone label (`clone_<n>`) or `ambiguous`.
+- `clone_size`: number of cells in that clone (`1` for ambiguous cells).
+- `clone_representative`: whether the cell is the clone's representative
+  (highest RNA UMI total).
+- `clone_status`: a pandas category with levels `non_clonal`,
+  `clonal_retained`, `clonal_removed`, `ambiguous_retained`, and
+  `ambiguous_removed`. Removed cells are excluded from the output MuData
+  for every action, so `clonal_removed`/`ambiguous_removed` never appear in
+  these obs columns; they only appear in `clone_cell_assignments.tsv`
+  (the full per-cell audit table, which covers removed cells too). The
+  category dtype on the output obs still carries all five levels.
+- `is_clonal`: boolean, `clone_size >= CLONE_REMOVAL_min_clone_size`. This is
+  independent of ambiguity: an ambiguous cell has `clone_size == 1` and is
+  therefore never `is_clonal`.
+
+With `mark_only`, these columns let downstream QC (notably the post-clone
+UMAP/PCA panels, which colour by `is_clonal` and `clone_size` when present)
+show clonal and ambiguous cells without having removed them from the
+dataset.
 
 This method is not a generic low-MOI duplicate detector. The source paper used
 approximately 20,000 guides and a median of 32 guides per cell and recommends
@@ -83,16 +110,25 @@ At each depth, sequencing saturation is:
 ```
 
 This matches the duplicate-read definition documented by 10x Genomics. The
-curves also report median expected UMIs and genes per retained cell. These are
-RNA mapping curves; the pipeline does not substitute RNA saturation for guide
-capture saturation.
+curves also report median and mean expected UMIs and genes per retained
+cell. These are RNA mapping curves; the pipeline does not substitute RNA
+saturation for guide capture saturation.
 
 Outputs are published under `sequencing_saturation/` and copied into the
 dashboard:
 
-- `sequencing_saturation_curve.tsv`: aggregate and per-batch rarefaction data.
+- `sequencing_saturation_curve.tsv`: aggregate and per-batch rarefaction
+  data, with `mean_umis_per_cell` and `mean_genes_per_cell` alongside the
+  existing `median_umis_per_cell`/`median_genes_per_cell` columns. For the
+  combined "all" batch, the means are computed from the pooled per-cell
+  expected-UMI and expected-gene matrices across measurement sets, not an
+  average of each set's own mean.
 - `sequencing_saturation_metrics.tsv`: full-depth endpoint metrics.
 - `sequencing_saturation_curve.png`: saturation, UMI, and gene curves.
+- `sequencing_saturation_mean_reads_vs_umis.{png,pdf}` plus
+  `sequencing_saturation_mean_reads_vs_umis_data.tsv`: mean gene reads per
+  cell versus mean UMIs per cell, one line per measurement set plus the
+  combined "all" curve, with a dashed `y = x` reference line.
 - `sequencing_saturation_method.json`: exact population and mapping rules.
 
 10x definitions:
