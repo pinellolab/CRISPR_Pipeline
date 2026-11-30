@@ -37,6 +37,7 @@ from plot_style import (
     bar_edge_kwargs,
     box_jitter,
     categorical_palette,
+    draw_violin,
     light_first_order,
     qq_points,
     save_figure,
@@ -358,7 +359,38 @@ def test_box_jitter_all_empty_returns_empty_frame():
     assert list(plotted.columns) == ["day", "value"]
 
 
-# violin_jitter (generalised _violins_by_day / _draw_violin)
+# draw_violin (public, so pysceptre_plots.py can share it)
+
+
+def test_draw_violin_both_sides_is_symmetric_and_returns_median():
+    rng = np.random.default_rng(0)
+    values = rng.normal(loc=5.0, size=200)
+    _, ax = plt.subplots()
+
+    median = draw_violin(ax, values, pos=0, color="gray", side="both")
+
+    assert median == pytest.approx(np.median(values), rel=1e-6)
+    # A full violin's fill spans both sides of pos: some vertices left of
+    # pos, some right.
+    paths = [c.get_paths()[0] for c in ax.collections]
+    x_values = np.concatenate([path.vertices[:, 0] for path in paths])
+    assert x_values.min() < 0 < x_values.max()
+
+
+def test_draw_violin_left_side_only_fills_left_of_pos():
+    rng = np.random.default_rng(0)
+    values = rng.normal(loc=5.0, size=200)
+    _, ax = plt.subplots()
+
+    draw_violin(ax, values, pos=0, color="gray", side="left")
+
+    paths = [c.get_paths()[0] for c in ax.collections]
+    x_values = np.concatenate([path.vertices[:, 0] for path in paths])
+    # The half violin's body never extends to the right of pos (0).
+    assert x_values.max() <= 1e-9
+
+
+# violin_jitter (generalised _violins_by_day / draw_violin)
 
 
 def test_violin_jitter_returns_tidy_data():
