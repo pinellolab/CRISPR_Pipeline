@@ -386,6 +386,12 @@
                     "minimum": 0,
                     "description": "Per-measurement-set two-sided MAD cutoff for log1p detected genes; zero disables it."
                 },
+                "QC_MAD_upper_only": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Apply QC_MAD_total_counts and QC_MAD_n_genes to only the upper tail, leaving the lower tail unbounded.",
+                    "help_text": "The lower bound is recorded as NaN in measurement_set_qc_metrics.tsv when this is enabled. Default false preserves the existing two-sided behavior."
+                },
                 "QC_MAD_pct_mito": {
                     "type": "number",
                     "default": 0,

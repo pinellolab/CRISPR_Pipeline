@@ -38,6 +38,13 @@ For a value `k`, a two-sided metric retains values in
 not filtered, avoiding removal of an entire tied population. Mitochondrial MAD
 filtering and the fixed per-cell detected-gene threshold are no longer active.
 
+Set `QC_MAD_upper_only = true` to apply `QC_MAD_total_counts` and
+`QC_MAD_n_genes` to only the upper tail, leaving low-UMI/low-complexity cells
+unbounded by these filters (other QC steps, such as the fixed RNA UMI floor,
+still apply). The lower bound is then recorded as `NaN` in
+`measurement_set_qc_metrics.tsv`. Default is `false`, preserving the existing
+two-sided behavior.
+
 Example:
 
 ```groovy
