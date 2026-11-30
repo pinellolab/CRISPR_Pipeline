@@ -286,11 +286,20 @@ def main():
 
     filtered = mdata[keep].copy()
     retained_audit = audit.loc[keep].set_index("cell_barcode")
+    status_categories = [
+        "non_clonal",
+        "clonal_retained",
+        "clonal_removed",
+        "ambiguous_retained",
+        "ambiguous_removed",
+    ]
     for frame in [filtered.obs, filtered.mod["gene"].obs, filtered.mod["guide"].obs]:
         aligned = retained_audit.reindex(frame.index.astype(str))
         frame["clone_id"] = aligned["clone_id"].to_numpy()
         frame["clone_size"] = aligned["clone_size"].to_numpy(dtype=int)
         frame["clone_representative"] = aligned["clone_representative"].to_numpy(dtype=bool)
+        frame["clone_status"] = pd.Categorical(aligned["status"].to_numpy(), categories=status_categories)
+        frame["is_clonal"] = frame["clone_size"].to_numpy(dtype=int) >= args.min_clone_size
     filtered.uns["clone_removal"] = metrics
     filtered.write_h5mu(args.output_mudata)
 
