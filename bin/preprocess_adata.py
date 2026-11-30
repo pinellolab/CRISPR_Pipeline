@@ -87,7 +87,7 @@ def _save_or_fallback(fig, outpath, data, save_plots, dpi=180):
     """Route a figure through save_figure, with a bare-png fallback.
 
     save_figure raises on empty data; a measurement set can have zero
-    cells reach a given QC step (see global-constraints Review Focus), so
+    cells reach a given QC step (for example after strict filters), so
     the plot itself must still be written even when there is nothing to
     tabulate. In that case the png is written directly and no pdf/data
     sibling is produced.
@@ -108,8 +108,8 @@ def plot_barcode_rank(
 
     Background (not retained) barcodes are lightgray, retained barcodes are
     gray, and the applied knee rank is a solid line in the reference
-    project's knee color (#D19FC7), matching tf_perturb's barcode_rank_panel
-    / knee_plot styling.
+    project's knee color (#D19FC7), matching the reference analysis's
+    barcode-rank / knee plot styling.
     """
     rank = knee_df["rank"].to_numpy(dtype=float)
     umis = knee_df["sum"].to_numpy(dtype=float)

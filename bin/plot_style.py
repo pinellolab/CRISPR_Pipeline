@@ -30,7 +30,7 @@ DAY_COLORS = {"d0": "#A6A6A6", "d1": "#CFC23A", "d2": "#D9782D", "d3": "#9E2B3E"
 TWO_CATEGORY_COLORS = ("#CCCCCC", "#404040")
 
 # TWO_CATEGORY_COLORS[0] ("#CCCCCC") is nearly invisible against a white
-# figure background in scatter/embedding panels (controller ruling R21);
+# figure background in scatter/embedding panels;
 # scatter_edge_kwargs gives it a thin mid-gray edge instead of changing the
 # fill color.
 LIGHT_CATEGORY_EDGE_COLOR = "#808080"
@@ -52,8 +52,8 @@ VIOLIN_GRID_POINTS = 200
 VIOLIN_HALF_WIDTH = 0.4
 
 
-# Minimum point size for every text element in every figure on this branch
-# (user requirement R16). set_style() applies it to all font-size rcParams;
+# Minimum point size for every text element in every figure, so labels stay
+# legible when panels are shrunk into multi-panel reports. set_style() applies it to all font-size rcParams;
 # add_top_labels defaults to it too, and assert_min_fontsize checks it.
 MIN_FONTSIZE = 14.0
 

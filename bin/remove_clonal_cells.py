@@ -128,7 +128,7 @@ def _plots(assignments, clone_summary, outdir, applicability, save=True):
     outcome bar recolors every status by whether it was ultimately retained
     or removed, using plot_style.TWO_CATEGORY_COLORS (light for retained,
     dark for removed), with bar_edge_kwargs giving the light bars a visible
-    edge against the white figure background (controller ruling R21).
+    edge against the white figure background.
     Writes clone_filter_summary.{png,pdf} plus its _data.tsv into outdir.
     """
     from plot_style import (

@@ -9,7 +9,7 @@ pca_variance_ratio, umap_qc_panel) plus the colour-palette rules for many-level
 categoricals and the two-category palette for True/False keys.
 
 Run with PYTHONPATH=bin so postconcat_embedding_qc.py's own
-`from plot_style import ...` resolves (see global-constraints.md).
+`from plot_style import ...` resolves.
 """
 
 import importlib.util

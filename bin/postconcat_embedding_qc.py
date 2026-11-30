@@ -389,7 +389,7 @@ def draw_categorical_embedding_panel(ax, xy, values, palette, size=5, basis="uma
     is drawn by hand instead: light_first_order draws TWO_CATEGORY_COLORS[0]
     first and TWO_CATEGORY_COLORS[1] on top of it, and scatter_edge_kwargs
     gives the light category a thin mid-gray edge so it stays visible
-    against the white background (controller ruling R21).
+    against the white background.
     """
     prefix = "PC" if basis == "pca" else basis.upper()
     for level in light_first_order(palette.keys(), palette):
@@ -636,7 +636,7 @@ def embedding_plots(raw, obs, args):
             if two_category:
                 # sc.pl.embedding has no per-category marker styling, so the
                 # light/dark two-category palette is drawn by hand instead
-                # (light drawn first, with a visible edge; ruling R21).
+                # (light drawn first, with a visible edge, so it is not hidden).
                 xy = temp.obsm[f"X_{basis}"][:, :2]
                 values = temp.obs[key].astype(str).to_numpy()
                 draw_categorical_embedding_panel(ax, xy, values, palette, size=5, basis=basis)

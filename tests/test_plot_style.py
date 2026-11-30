@@ -1,7 +1,7 @@
 """Tests for bin/plot_style.py, the shared matplotlib style module.
 
-Ported from <tf_perturb>/tests/test_plotting.py (save_figure, add_top_labels,
-box_jitter_by_day), generalised from a fixed day axis to an arbitrary
+Ported from the tests of an internal plotting module (save_figure,
+add_top_labels, box_jitter_by_day), generalised from a fixed day axis to an arbitrary
 group_col/order, plus new coverage for save_figure's png/pdf transparency
 split, gzip threshold, categorical_palette and qq_points.
 

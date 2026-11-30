@@ -34,6 +34,8 @@ process sequencing_saturation {
         mkdir -p sequencing_saturation
         touch sequencing_saturation/sequencing_saturation_curve.tsv \
               sequencing_saturation/sequencing_saturation_metrics.tsv \
-              sequencing_saturation/sequencing_saturation_curve.png
+              sequencing_saturation/sequencing_saturation_curve.png \
+              sequencing_saturation/sequencing_saturation_curve.pdf \
+              sequencing_saturation/sequencing_saturation_curve_data.tsv
         """
 }
