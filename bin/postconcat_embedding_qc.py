@@ -171,6 +171,18 @@ def save(fig, path):
     plt.close(fig)
 
 
+def plot_postconcat_qc_flow(labels, outpath):
+    fig, ax = plt.subplots(figsize=(10, 7))
+    ax.axis('off')
+    for index, label in enumerate(labels):
+        y = 0.9 - index * 0.24
+        ax.text(.5, y, label, ha='center', va='center', fontsize=MIN_FONTSIZE,
+                bbox=dict(boxstyle='round,pad=.6', facecolor='#f0f9ff', edgecolor='#0284c7'))
+        if index:
+            ax.annotate('', xy=(.5, y+.075), xytext=(.5, y+.16), arrowprops=dict(arrowstyle='->'))
+    save(fig, outpath)
+
+
 def qc_observations(mdata, batch_key):
     gene = mdata.mod['gene']
     obs = gene.obs.copy()
@@ -734,9 +746,7 @@ def main():
         raise ValueError('No genes remain after fractional gene-support QC')
     from concat_preprocessed_rna import recompute_gene_metrics
     recompute_gene_metrics(filtered.mod['gene'])
-    fig, ax = plt.subplots(figsize=(10, 7))
-    ax.axis('off')
-    flow = [f'{args.stage}: {mdata.n_obs:,} qualified raw-count cells',
+    labels = [f'{args.stage}: {mdata.n_obs:,} qualified raw-count cells',
             f'MT ≤ {args.pct_mito:g}% → {filtered.n_obs:,} cells',
             f'Temporary median-depth normalization → log1p → PCA → UMAP\n{summary["status"]}; no normalized matrix saved',
             (f'Raw counts: global support ≥ {required:,} cells'
@@ -744,13 +754,7 @@ def main():
                 f' and RNA detection ≥ {100 * args.target_gene_min_detected_fraction:g}%'
                 f' ({int(rescued.sum()):,} rescued genes)' if args.target_gene_rescue else '')
              + f'\n{gene.n_vars:,} → {filtered.mod["gene"].n_vars:,} genes')]
-    for index, label in enumerate(flow):
-        y = 0.9 - index * 0.24
-        ax.text(.5, y, label, ha='center', va='center', fontsize=11,
-                bbox=dict(boxstyle='round,pad=.6', facecolor='#f0f9ff', edgecolor='#0284c7'))
-        if index:
-            ax.annotate('', xy=(.5, y+.075), xytext=(.5, y+.16), arrowprops=dict(arrowstyle='->'))
-    save(fig, args.outdir / 'postconcat_qc_flow.png')
+    plot_postconcat_qc_flow(labels, args.outdir / 'postconcat_qc_flow.png')
     filtered.update()
     filtered.write_h5mu(args.output)
     (args.outdir / 'embedding_qc_metrics.json').write_text(json.dumps(summary, indent=2)+'\n')

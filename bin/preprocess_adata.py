@@ -352,7 +352,7 @@ def plot_qc_distributions(obs, limits, fixed_limits, mad_counts, batch, outpath,
         ("log1p_n_genes_by_counts", "Log1p detected genes", limits["n_genes"]),
         ("pct_counts_mt", "Mitochondrial counts (%)", (np.nan, np.nan, -np.inf, np.inf)),
     ]
-    fig, axes = plt.subplots(1, 3, figsize=(17, 5.5))
+    fig, axes = plt.subplots(1, 3, figsize=(17, 6.5))
     long_rows = []
     for ax, (column, label, (_median, _mad, lower, upper)) in zip(axes, specs):
         values = pd.to_numeric(obs[column], errors="coerce").dropna()
@@ -369,10 +369,18 @@ def plot_qc_distributions(obs, limits, fixed_limits, mad_counts, batch, outpath,
         ax.set_xlabel(label)
         ax.set_ylabel("Cells")
         if np.isfinite(lower) or np.isfinite(upper):
-            ax.legend(frameon=False)
+            # A legend placed inside the axes can land on top of one of the
+            # dashed threshold lines it is labeling (a legend text box is
+            # positioned by area, not by line position). Anchoring it just
+            # above the axes, outside the plotted area entirely, guarantees
+            # it never crosses a line that is clipped to the axes bounds.
+            ax.legend(
+                frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.02),
+                borderaxespad=0.0, ncol=2,
+            )
         long_rows.append(pd.DataFrame({"metric": column, "value": values.to_numpy(dtype=float)}))
     fig.suptitle(f"{batch}: per-measurement-set RNA QC")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
     data = (
         pd.concat(long_rows, ignore_index=True)
         if long_rows

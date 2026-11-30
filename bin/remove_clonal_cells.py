@@ -121,12 +121,30 @@ def decide_cells(grouped, action, min_clone_size, gene_totals):
     return keep, clonal, clone_sizes, representative
 
 
-def _plots(assignments, clone_summary, outdir, applicability):
+def _plots(assignments, clone_summary, outdir, applicability, save=True):
+    """Clone-size histogram and clone-filter outcome bar, routed through save_figure.
+
+    The histogram is single-colored "gray" (plot_style.SINGLE_COLOR); the
+    outcome bar recolors every status by whether it was ultimately retained
+    or removed, using plot_style.TWO_CATEGORY_COLORS (light for retained,
+    dark for removed), with bar_edge_kwargs giving the light bars a visible
+    edge against the white figure background (controller ruling R21).
+    Writes clone_filter_summary.{png,pdf} plus its _data.tsv into outdir.
+    """
+    from plot_style import (
+        SINGLE_COLOR,
+        TWO_CATEGORY_COLORS,
+        bar_edge_kwargs,
+        save_figure,
+        set_style,
+    )
+
+    set_style()
     sizes = clone_summary.loc[clone_summary["clone_size"] >= 2, "clone_size"].to_numpy()
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4))
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.5))
     if sizes.size:
         bins = np.arange(1.5, sizes.max() + 1.6)
-        axes[0].hist(sizes, bins=bins, color="#2878b5", edgecolor="white")
+        axes[0].hist(sizes, bins=bins, color=SINGLE_COLOR, edgecolor="white")
         axes[0].set_yscale("log")
     else:
         axes[0].text(0.5, 0.5, "No multi-cell clones", ha="center", va="center")
@@ -134,10 +152,18 @@ def _plots(assignments, clone_summary, outdir, applicability):
     axes[0].set_ylabel("Clone count (log scale)")
     axes[0].set_title("Clone-size distribution")
 
-    counts = assignments["status"].value_counts().reindex(
-        ["non_clonal", "clonal_retained", "clonal_removed", "ambiguous_retained", "ambiguous_removed"], fill_value=0
-    )
-    axes[1].bar(counts.index, counts.values, color=["#6baed6", "#74c476", "#fb6a4a", "#bcbddc", "#756bb1"])
+    status_order = [
+        "non_clonal", "clonal_retained", "clonal_removed", "ambiguous_retained", "ambiguous_removed",
+    ]
+    counts = assignments["status"].value_counts().reindex(status_order, fill_value=0)
+    colors = [
+        TWO_CATEGORY_COLORS[1] if "removed" in status else TWO_CATEGORY_COLORS[0]
+        for status in counts.index
+    ]
+    edge_kwargs = [bar_edge_kwargs(color) for color in colors]
+    edgecolors = [kwargs.get("edgecolor", color) for color, kwargs in zip(colors, edge_kwargs)]
+    linewidths = [kwargs.get("linewidth", 0.8) for kwargs in edge_kwargs]
+    axes[1].bar(counts.index, counts.values, color=colors, edgecolor=edgecolors, linewidth=linewidths)
     axes[1].tick_params(axis="x", rotation=25)
     axes[1].set_ylabel("Cells")
     axes[1].set_title("Clone-filter outcome")
@@ -145,10 +171,23 @@ def _plots(assignments, clone_summary, outdir, applicability):
         fig.suptitle(
             "Low-power design for guide-barcode clone detection (<1,000 guides or median <10 guides/cell)",
             color="#b45309",
-            fontsize=11,
         )
     fig.tight_layout(rect=(0, 0, 1, 0.94) if applicability == "low_power_warning" else None)
-    fig.savefig(outdir / "clone_filter_summary.png", dpi=180, facecolor="white")
+
+    data = pd.concat(
+        [
+            pd.DataFrame({"metric": "clone_size", "category": pd.NA, "value": sizes.astype(float)}),
+            pd.DataFrame(
+                {
+                    "metric": "status_count",
+                    "category": counts.index.astype(str),
+                    "value": counts.to_numpy(dtype=float),
+                }
+            ),
+        ],
+        ignore_index=True,
+    )
+    save_figure(fig, outdir, "clone_filter_summary", data, save=save)
     plt.close(fig)
 
 

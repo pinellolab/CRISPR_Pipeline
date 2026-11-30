@@ -227,6 +227,30 @@ def test_resolve_embedding_palette_numeric_key_gets_no_categorical_palette():
     assert note is None
 
 
+def test_plot_postconcat_qc_flow_meets_min_fontsize(tmp_path):
+    """The flow-diagram figure built in main() (extracted as its own
+    testable function) renders with every text element >=14pt.
+    """
+    captured = {}
+    real_save = EMBEDDING_QC.save
+
+    def spy_save(fig, _path):
+        captured["fig"] = fig
+        fig.canvas.draw()
+
+    EMBEDDING_QC.save = spy_save
+    try:
+        EMBEDDING_QC.plot_postconcat_qc_flow(
+            ["Stage 1: 100 qualified raw-count cells", "MT <= 15% -> 90 cells"],
+            tmp_path / "postconcat_qc_flow.png",
+        )
+    finally:
+        EMBEDDING_QC.save = real_save
+
+    fig = captured["fig"]
+    assert_min_fontsize(fig, 14)
+
+
 def test_diff_day_uses_day_colors():
     from plot_style import DAY_COLORS
 

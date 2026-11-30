@@ -291,6 +291,96 @@ def test_post_concat_mito_then_fractional_gene_filter(tmp_path, monkeypatch):
     assert flow.loc[1, ["before", "after"]].tolist() == [2, 1]
 
 
+def _capture_concat_figs_before_close(monkeypatch):
+    """Mirror _capture_figs_before_close for CONCAT_MODULE's own plt import."""
+    import matplotlib.pyplot as plt
+
+    captured = []
+
+    def spy_close(*args, **kwargs):
+        if args and hasattr(args[0], "savefig"):
+            captured.append(args[0])
+
+    monkeypatch.setattr(plt, "close", spy_close)
+    return captured
+
+
+def test_plot_mito_filter_meets_min_fontsize_and_writes_siblings(tmp_path, monkeypatch):
+    captured = _capture_concat_figs_before_close(monkeypatch)
+    rng = np.random.default_rng(0)
+    before = rng.uniform(0, 40, 100)
+    after = before[before < 15]
+
+    CONCAT_MODULE.plot_mito_filter(before, after, 15.0, tmp_path, save=True)
+
+    assert len(captured) == 1
+    assert_min_fontsize(captured[0], 14)
+    assert_png_with_siblings(tmp_path / "post_concat_mito_before_after.png")
+
+
+def test_plot_gene_support_meets_min_fontsize_and_writes_siblings(tmp_path, monkeypatch):
+    captured = _capture_concat_figs_before_close(monkeypatch)
+    rng = np.random.default_rng(0)
+    detected_cells = rng.integers(0, 200, 50)
+
+    CONCAT_MODULE.plot_gene_support(detected_cells, 20, 200, tmp_path, save=True)
+
+    assert len(captured) == 1
+    assert_min_fontsize(captured[0], 14)
+    assert_png_with_siblings(tmp_path / "post_concat_gene_support.png")
+
+
+def test_plot_post_concat_flow_meets_min_fontsize_and_writes_siblings(tmp_path, monkeypatch):
+    captured = _capture_concat_figs_before_close(monkeypatch)
+    flow = pd.DataFrame(
+        [
+            {
+                "step_order": 1, "filter": "QC_pct_mito", "threshold": "pct_counts_mt < 15%",
+                "before": 100, "after": 90, "removed": 10, "unit": "cells",
+            },
+            {
+                "step_order": 2, "filter": "QC_min_cells_per_gene", "threshold": "detected cells >= 5",
+                "before": 50, "after": 40, "removed": 10, "unit": "genes",
+            },
+        ]
+    )
+
+    CONCAT_MODULE.plot_post_concat_flow(flow, tmp_path, save=True)
+
+    assert len(captured) == 1
+    assert_min_fontsize(captured[0], 14)
+    assert_png_with_siblings(tmp_path / "post_concat_qc_filter_flow.png")
+
+
+def test_post_concat_qc_filter_flow_tsv_still_written(tmp_path, monkeypatch):
+    """The flow audit tsv is a separate artifact from the plot's own _data.tsv
+    and must keep being written by main() (other tests read it)."""
+    var = pd.DataFrame(index=["g1", "g2"])
+    first = ad.AnnData(
+        X=sparse.csr_matrix([[2, 0], [2, 1]], dtype=np.int32),
+        obs=pd.DataFrame({"pct_counts_mt": [5.0, 30.0]}, index=["c1", "c2"]),
+        var=var.copy(),
+    )
+    first.write_h5ad(tmp_path / "a.h5ad")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "concat_preprocessed_rna.py",
+            str(tmp_path / "a.h5ad"),
+            "--output", str(tmp_path / "filtered.h5ad"),
+            "--qc-dir", str(tmp_path / "post_qc"),
+            "--pct-mito", "15",
+            "--min-cells-fraction", "0.0",
+        ],
+    )
+    CONCAT_MODULE.main()
+
+    assert (tmp_path / "post_qc" / "post_concat_qc_filter_flow.tsv").is_file()
+    assert_png_with_siblings(tmp_path / "post_qc" / "post_concat_mito_before_after.png")
+    assert_png_with_siblings(tmp_path / "post_qc" / "post_concat_gene_support.png")
+    assert_png_with_siblings(tmp_path / "post_qc" / "post_concat_qc_filter_flow.png")
+
+
 def test_covariate_file_is_broadcast_to_every_measurement_set():
     workflow = (
         Path(__file__).parents[1] / "subworkflows" / "local" / "preprocessing_pipeline" / "main.nf"
@@ -431,6 +521,62 @@ def test_plot_qc_distributions_meets_min_fontsize(tmp_path, monkeypatch):
 
     assert len(captured) == 1
     assert_min_fontsize(captured[0], 14)
+
+
+def test_plot_qc_distributions_legend_does_not_cross_threshold_lines(tmp_path, monkeypatch):
+    """The legend must not visually cross any axvline threshold marker.
+
+    Reproduces the reported bug (an upper-bound dashed line crossing the
+    legend text) by using limits whose lower/upper MAD bounds and fixed
+    minimum sit squarely inside the histogram's x-range, where a
+    loc="best"-style legend is likely to land on top of a line.
+    """
+    captured = _capture_figs_before_close(monkeypatch)
+    rng = np.random.default_rng(0)
+    obs = pd.DataFrame(
+        {
+            "log1p_total_counts": rng.normal(7, 1, 200),
+            "log1p_n_genes_by_counts": rng.normal(6, 0.8, 200),
+            "pct_counts_mt": rng.gamma(2, 3, 200),
+        }
+    )
+    limits = {"total_counts": (7, 1, 5, 9), "n_genes": (6, 0.8, 4, 8)}
+    fixed_limits = {
+        "log1p_total_counts": (np.log1p(500), np.inf),
+        "log1p_n_genes_by_counts": (-np.inf, np.inf),
+        "pct_counts_mt": (-np.inf, np.inf),
+    }
+
+    MODULE.plot_qc_distributions(
+        obs,
+        limits,
+        fixed_limits,
+        {"log1p_total_counts": 5, "log1p_n_genes_by_counts": 5, "pct_counts_mt": 0},
+        "B1",
+        tmp_path / "qc.png",
+        save_plots=False,
+    )
+
+    assert len(captured) == 1
+    fig = captured[0]
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    checked_any_legend = False
+    for ax in fig.axes:
+        legend = ax.get_legend()
+        if legend is None:
+            continue
+        checked_any_legend = True
+        legend_bbox = legend.get_window_extent(renderer)
+        for line in ax.get_lines():
+            if not line.get_label().strip() or line.get_label().startswith("_"):
+                continue
+            line_bbox = line.get_window_extent(renderer)
+            assert not legend_bbox.overlaps(line_bbox), (
+                f"legend overlaps threshold line {line.get_label()!r} on axis "
+                f"{ax.get_xlabel()!r}"
+            )
+    assert checked_any_legend, "expected at least one panel with threshold lines and a legend"
 
 
 def test_plot_scrublet_scores_meets_min_fontsize(tmp_path, monkeypatch):

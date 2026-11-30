@@ -59,8 +59,14 @@ def resolve_min_cells(n_obs, fraction):
     return max(1, math.floor(n_obs * fraction) + 1)
 
 
-def plot_mito_filter(before, after, cutoff, outpath):
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
+def plot_mito_filter(before, after, cutoff, outdir, save=True):
+    """Before/after mitochondrial-filter histograms plus a paired boxplot.
+
+    Routed through plot_style.save_figure: writes
+    post_concat_mito_before_after.{png,pdf} plus its _data.tsv into outdir.
+    """
+    set_style()
+    fig, axes = plt.subplots(1, 3, figsize=(18, 5.5))
     finite = np.asarray(before, dtype=float)
     finite = finite[np.isfinite(finite)]
     bins = np.linspace(0, max(float(np.percentile(finite, 99.5)), cutoff * 1.1, 1), 61)
@@ -83,13 +89,26 @@ def plot_mito_filter(before, after, cutoff, outpath):
     axes[2].legend(frameon=False)
     fig.suptitle("Post-concatenation mitochondrial filter")
     fig.tight_layout()
-    fig.savefig(outpath, dpi=180, facecolor="white")
+    data = pd.concat(
+        [
+            pd.DataFrame({"stage": "before", "pct_counts_mt": np.asarray(before, dtype=float)}),
+            pd.DataFrame({"stage": "after", "pct_counts_mt": np.asarray(after, dtype=float)}),
+        ],
+        ignore_index=True,
+    )
+    save_figure(fig, outdir, "post_concat_mito_before_after", data, save=save)
     plt.close(fig)
 
 
-def plot_gene_support(detected_cells, required_cells, n_obs, outpath):
+def plot_gene_support(detected_cells, required_cells, n_obs, outdir, save=True):
+    """Absolute and fractional gene-support histograms.
+
+    Routed through plot_style.save_figure: writes
+    post_concat_gene_support.{png,pdf} plus its _data.tsv into outdir.
+    """
+    set_style()
     detected_cells = np.asarray(detected_cells)
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.5))
     axes[0].hist(detected_cells, bins=70, color="#60a5fa", edgecolor="white")
     axes[0].axvline(required_cells, color="#7c3aed", linestyle="--", label=f"Required cells = {required_cells:,}")
     axes[0].set(xlabel="Cells detecting gene", ylabel="Genes", title="Absolute gene support")
@@ -101,7 +120,8 @@ def plot_gene_support(detected_cells, required_cells, n_obs, outpath):
         ax.legend(frameon=False)
     fig.suptitle("Post-concatenation gene-support filter")
     fig.tight_layout()
-    fig.savefig(outpath, dpi=180, facecolor="white")
+    data = pd.DataFrame({"detected_cells": detected_cells.astype(float), "fraction": fractions})
+    save_figure(fig, outdir, "post_concat_gene_support", data, save=save)
     plt.close(fig)
 
 
@@ -184,8 +204,17 @@ def plot_qc_violins_by_measurement_set(obs, pct_mito, outdir, save_plots=True):
     return data_path
 
 
-def plot_post_concat_flow(flow, outpath):
-    fig, ax = plt.subplots(figsize=(11, 6.5))
+def plot_post_concat_flow(flow, outdir, save=True):
+    """Sequential mitochondrial/gene-support filter-flow diagram.
+
+    Routed through plot_style.save_figure: writes
+    post_concat_qc_filter_flow.{png,pdf} plus its _data.tsv (the flow table
+    itself) into outdir. The caller separately writes the same flow table as
+    post_concat_qc_filter_flow.tsv, the stable audit artifact other tooling
+    reads; this function's _data.tsv sibling is the plot-transparency copy.
+    """
+    set_style()
+    fig, ax = plt.subplots(figsize=(13, 7.5))
     ax.axis("off")
     y = 0.9
     for index, row in flow.iterrows():
@@ -194,13 +223,13 @@ def plot_post_concat_flow(flow, outpath):
         ax.text(
             0.5, y,
             f"{row['filter']}\n{row['threshold']}\n{int(row['before']):,} → {int(row['after']):,} {row['unit']} ({int(row['removed']):,} removed)",
-            ha="center", va="center", fontsize=11,
+            ha="center", va="center",
             bbox={"boxstyle": "round,pad=0.55", "facecolor": "#f8fafc", "edgecolor": "#2563eb"},
         )
         y -= 0.35
-    fig.suptitle("Post-concatenation QC flow", fontsize=15)
+    fig.suptitle("Post-concatenation QC flow")
     fig.tight_layout()
-    fig.savefig(outpath, dpi=180, facecolor="white", bbox_inches="tight")
+    save_figure(fig, outdir, "post_concat_qc_filter_flow", flow, save=save)
     plt.close(fig)
 
 
@@ -262,16 +291,14 @@ def main():
     combined = combined[mito_keep].copy()
     mito_after = pd.to_numeric(combined.obs["pct_counts_mt"], errors="coerce").to_numpy(dtype=float)
     plot_mito_filter(
-        mito_before, mito_after, args.pct_mito,
-        args.qc_dir / "post_concat_mito_before_after.png",
+        mito_before, mito_after, args.pct_mito, args.qc_dir, save=args.save_plots,
     )
 
     detected_cells = recompute_gene_metrics(combined)
     required_cells = resolve_min_cells(combined.n_obs, args.min_cells_fraction)
     genes_before = combined.n_vars
     plot_gene_support(
-        detected_cells, required_cells, combined.n_obs,
-        args.qc_dir / "post_concat_gene_support.png",
+        detected_cells, required_cells, combined.n_obs, args.qc_dir, save=args.save_plots,
     )
     combined = combined[:, detected_cells >= required_cells].copy()
     recompute_gene_metrics(combined)
@@ -297,7 +324,7 @@ def main():
         },
     ])
     flow.to_csv(args.qc_dir / "post_concat_qc_filter_flow.tsv", sep="\t", index=False)
-    plot_post_concat_flow(flow, args.qc_dir / "post_concat_qc_filter_flow.png")
+    plot_post_concat_flow(flow, args.qc_dir, save=args.save_plots)
     print(
         f"Concatenated {len(inputs)} QC-filtered measurement sets; retained "
         f"{combined.n_obs}/{cells_before} cells after mitochondrial QC and "

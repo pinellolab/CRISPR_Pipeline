@@ -3,8 +3,10 @@ import struct
 from pathlib import Path
 
 import anndata as ad
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from plot_style import assert_min_fontsize
 
 
 SCRIPT = Path(__file__).parents[1] / "bin" / "sequencing_saturation.py"
@@ -68,3 +70,61 @@ def test_filtered_barcode_suffix_recovery(tmp_path):
         MODULE.encode_dna("AAAA"),
         MODULE.encode_dna("AAAC"),
     }
+
+
+def test_plot_curves_meets_min_fontsize_and_saves_siblings(tmp_path, monkeypatch):
+    """plot_curves renders with every text element >=14pt, and now writes
+    sequencing_saturation_curve.{png,pdf,_data.tsv} via save_figure (not a
+    bare .png), with lightgray per-set lines and a heavier gray combined
+    line.
+    """
+    table = pd.DataFrame(
+        {
+            "batch": ["B1", "B1", "B2", "B2", "all", "all"],
+            "mean_reads_per_cell": [100.0, 200.0, 150.0, 300.0, 125.0, 250.0],
+            "sequencing_saturation": [0.1, 0.2, 0.15, 0.25, 0.12, 0.22],
+            "median_umis_per_cell": [80.0, 150.0, 100.0, 220.0, 90.0, 185.0],
+            "median_genes_per_cell": [40.0, 70.0, 50.0, 90.0, 45.0, 80.0],
+        }
+    )
+    captured = []
+
+    def spy_close(*args, **kwargs):
+        if args and hasattr(args[0], "savefig"):
+            captured.append(args[0])
+
+    monkeypatch.setattr(plt, "close", spy_close)
+
+    MODULE.plot_curves(table, tmp_path, save=False)
+
+    assert len(captured) == 1
+    fig = captured[0]
+    assert_min_fontsize(fig, 14)
+
+    line_colors = {
+        line.get_color() for ax in fig.axes for line in ax.get_lines()
+    }
+    assert "lightgray" in line_colors
+    from plot_style import SINGLE_COLOR
+
+    assert SINGLE_COLOR in line_colors
+
+
+def test_plot_curves_writes_png_pdf_and_data_tsv(tmp_path):
+    table = pd.DataFrame(
+        {
+            "batch": ["B1", "all"],
+            "mean_reads_per_cell": [100.0, 100.0],
+            "sequencing_saturation": [0.1, 0.1],
+            "median_umis_per_cell": [80.0, 80.0],
+            "median_genes_per_cell": [40.0, 40.0],
+        }
+    )
+
+    MODULE.plot_curves(table, tmp_path, save=True)
+
+    stem = "sequencing_saturation_curve"
+    for suffix in (".png", ".pdf", "_data.tsv"):
+        assert (tmp_path / f"{stem}{suffix}").is_file()
+
+
