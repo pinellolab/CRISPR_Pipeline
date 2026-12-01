@@ -528,7 +528,7 @@ def run_leiden_sweep(temp, args):
 def embedding_color_keys(args, obs):
     """Ordered, de-duplicated obs columns to colour PCA/UMAP panels by."""
     optional_keys = ('pct_counts_ribo', 'doublet_score', 'rep', 'well', 'diff_day', 'guide_category',
-                      'S_score', 'G2M_score')
+                      'S_score', 'G2M_score', 'is_clonal', 'clone_size')
     return list(dict.fromkeys([args.batch_key, 'total_counts', 'n_genes_by_counts', 'pct_counts_mt', 'n_guides_assigned'] +
                  [k for k in optional_keys if k in obs] +
                  sorted(k for k in obs if k.startswith('cov_'))))

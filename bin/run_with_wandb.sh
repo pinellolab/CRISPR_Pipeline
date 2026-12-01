@@ -80,7 +80,7 @@ if [[ "$WANDB_ENABLED" == true ]]; then
   CONFIG_ARGS=(-c "$PIPELINE_DIR/conf/wandb.config")
 fi
 set +e
-"$NEXTFLOW_BIN" -log "$NEXTFLOW_LOG" "${CONFIG_ARGS[@]}" "$@" -with-trace "$TRACE_FILE"
+"$NEXTFLOW_BIN" -log "$NEXTFLOW_LOG" ${CONFIG_ARGS[@]+"${CONFIG_ARGS[@]}"} "$@" -with-trace "$TRACE_FILE"
 NEXTFLOW_EXIT=$?
 set -e
 

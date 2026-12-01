@@ -93,6 +93,7 @@ def test_one_measurement_set_is_filtered_and_audited(tmp_path, monkeypatch):
             barcode_filter="none",
             mad_total_counts=0,
             mad_n_genes=0,
+            mad_upper_only=False,
             enable_scrublet=False,
             scrublet_expected_doublet_rate=0.08,
             scrublet_n_prin_comps=30,
@@ -185,7 +186,7 @@ def test_scrublet_skip_policy_retains_preceding_qc_cells_and_records_error(tmp_p
         Namespace(
             mapping_dir=str(mapping), covariates=str(covariates), qc_dir=tmp_path / "B2_qc",
             min_counts=2, reference="human", barcode_filter="none",
-            mad_total_counts=0, mad_n_genes=0, enable_scrublet=True,
+            mad_total_counts=0, mad_n_genes=0, mad_upper_only=False, enable_scrublet=True,
             scrublet_expected_doublet_rate=0.08, scrublet_n_prin_comps=30,
             scrublet_adaptive_pca_fallback=True, scrublet_failure_policy="skip",
             bc_replacement=False, use_multimapping=False,
@@ -228,7 +229,7 @@ def test_mad_limits_are_computed_after_fixed_minimum(tmp_path, monkeypatch):
         Namespace(
             mapping_dir=str(mapping), covariates=str(covariates), qc_dir=tmp_path / "B3_qc",
             min_counts=500, reference="human", barcode_filter="none",
-            mad_total_counts=5, mad_n_genes=5, enable_scrublet=False,
+            mad_total_counts=5, mad_n_genes=5, mad_upper_only=False, enable_scrublet=False,
             scrublet_expected_doublet_rate=0.08, scrublet_n_prin_comps=30,
             scrublet_adaptive_pca_fallback=True, scrublet_failure_policy="error",
             bc_replacement=False, use_multimapping=False,
@@ -242,6 +243,77 @@ def test_mad_limits_are_computed_after_fixed_minimum(tmp_path, monkeypatch):
     flow = pd.read_csv(tmp_path / "B3_qc" / "rna_qc_filter_flow_B3.tsv", sep="\t")
     total_mad = flow.loc[flow["filter_label"] == "QC_MAD_total_counts"].iloc[0]
     assert total_mad["cells_before"] == total_mad["cells_after"] == 10
+
+
+@pytest.mark.parametrize("upper_only, expected_retained", [(False, 93), (True, 98)])
+def test_upper_only_mad_keeps_low_cells(tmp_path, monkeypatch, upper_only, expected_retained):
+    # 93 bulk cells with a smooth spread of total RNA UMIs, 5 low-tail cells
+    # (below median - 5 MAD on log1p total_counts) and 2 high-tail cells
+    # (above median + 5 MAD). Verified analytically: both tails sit outside
+    # the two-sided bound while every bulk cell sits inside it.
+    mapping = tmp_path / "B4_ks_transcripts_out"
+    counts = mapping / "counts_unfiltered"
+    counts.mkdir(parents=True)
+
+    low_rows = np.array([[1, 0, 0]] * 5, dtype=np.int32)
+    bulk_rows = np.array([[100 + i - 2, 1, 1] for i in range(93)], dtype=np.int32)
+    high_rows = np.array([[99998, 1, 1]] * 2, dtype=np.int32)
+    matrix = sparse.csr_matrix(np.vstack([low_rows, bulk_rows, high_rows]))
+
+    obs_names = (
+        [f"LOW{i}" for i in range(5)]
+        + [f"BULK{i:03d}" for i in range(93)]
+        + [f"HIGH{i}" for i in range(2)]
+    )
+    raw = ad.AnnData(
+        X=matrix,
+        obs=pd.DataFrame(index=obs_names),
+        var=pd.DataFrame(index=["ENSG1.1", "ENSG2.1", "ENSG3.1"]),
+    )
+    raw.write_h5ad(counts / "adata.h5ad")
+    (counts / "cells_x_genes.genes.names.txt").write_text("GENE1\nGENE2\nGENE3\n")
+    covariates = tmp_path / "parse_covariate.csv"
+    pd.DataFrame(
+        {"batch": ["B4"], "concat_batch": ["sample_0"], "barcode_key": ["B4"]}
+    ).to_csv(covariates, index=False)
+
+    monkeypatch.chdir(tmp_path)
+    MODULE.main(
+        Namespace(
+            mapping_dir=str(mapping),
+            covariates=str(covariates),
+            qc_dir=tmp_path / "B4_qc",
+            min_counts=0,
+            reference="human",
+            barcode_filter="none",
+            mad_total_counts=5,
+            mad_n_genes=0,
+            mad_upper_only=upper_only,
+            enable_scrublet=False,
+            scrublet_expected_doublet_rate=0.08,
+            scrublet_n_prin_comps=30,
+            scrublet_adaptive_pca_fallback=True,
+            scrublet_failure_policy="error",
+            bc_replacement=False,
+            use_multimapping=False,
+        )
+    )
+
+    filtered = ad.read_h5ad(tmp_path / "B4_filtered.h5ad")
+    retained_names = filtered.obs_names.astype(str)
+    retained_low = sum(name.startswith("LOW") for name in retained_names)
+    retained_high = sum(name.startswith("HIGH") for name in retained_names)
+    assert filtered.n_obs == expected_retained
+    assert retained_low == (5 if upper_only else 0)
+    assert retained_high == 0
+
+    audit = pd.read_csv(tmp_path / "B4_qc" / "measurement_set_qc_B4.tsv", sep="\t")
+    assert bool(audit.loc[0, "mad_upper_only"]) == upper_only
+    if upper_only:
+        assert np.isnan(audit.loc[0, "total_counts_mad_lower"])
+    else:
+        assert np.isfinite(audit.loc[0, "total_counts_mad_lower"])
+    assert np.isfinite(audit.loc[0, "total_counts_mad_upper"])
 
 
 def test_concatenated_gene_metrics_are_recomputed():
@@ -718,3 +790,20 @@ def test_post_concat_qc_violins_stays_legible_at_26_measurement_sets(
     assert_min_fontsize(fig, 14)
     for ax in fig.axes:
         assert text_boxes_overlap(list(ax.texts)) is False
+
+
+def test_mad_upper_only_cli_string_false_is_coerced_to_boolean():
+    """`--QC_MAD_upper_only false` reaches Nextflow as the text 'false', which
+    Groovy reads as true; the subworkflow must decide on the text, the way
+    inference_pipeline does for ENABLE_NTC_CALIBRATION."""
+    workflow = (
+        Path(__file__).resolve().parents[1]
+        / "subworkflows/local/preprocessing_pipeline/main.nf"
+    ).read_text()
+    call = workflow.split("PreprocessAnnData(", 1)[1].split(")", 1)[0]
+    assert "params.QC_MAD_upper_only" not in call
+    assert "mad_upper_only" in call
+    assert (
+        "QC_MAD_upper_only.toString().trim().toLowerCase() in ['true', '1', 'yes']"
+        in workflow
+    )

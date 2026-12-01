@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+name: guide_assignment_pysceptre
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - conda-forge::python=3.11
+  - conda-forge::pip
+  # pip below installs pysceptre from a git URL, so git must be in the env.
+  - conda-forge::git
+  - pip:
+      - numpy==2.2.6
+      - pandas==2.3.2
+      - scipy==1.16.3
+      - anndata==0.12.19
+      - mudata==0.3.10
+      - scanpy==1.11.5
+      # Pinned explicitly: pysceptre_plots.py and plot_style.py import it
+      # directly, not just transitively via scanpy.
+      - matplotlib==3.11.2
+      - threadpoolctl==3.8.0
+      # Installed from the pinned commit (pysceptre has no PyPI release yet).
+      - pysceptre @ git+https://github.com/broadinstitute/pysceptre@7adaa9f5fda12e0cf87df972c8fe73b73ef13e7d

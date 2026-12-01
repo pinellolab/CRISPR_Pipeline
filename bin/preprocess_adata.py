@@ -617,8 +617,8 @@ def main(args):
         args.min_counts > 0, lower_label=f"Fixed minimum ({args.min_counts:,})",
     )
     non_mito_mad_specs = (
-        ("log1p total RNA UMIs", "QC_MAD_total_counts", "total_counts", "log1p_total_counts", args.mad_total_counts, False),
-        ("log1p detected genes", "QC_MAD_n_genes", "n_genes", "log1p_n_genes_by_counts", args.mad_n_genes, False),
+        ("log1p total RNA UMIs", "QC_MAD_total_counts", "total_counts", "log1p_total_counts", args.mad_total_counts, args.mad_upper_only),
+        ("log1p detected genes", "QC_MAD_n_genes", "n_genes", "log1p_n_genes_by_counts", args.mad_n_genes, args.mad_upper_only),
     )
     for metric_name, parameter, key, column, n_mads, upper_only in non_mito_mad_specs:
         values = adata.obs[column].to_numpy(dtype=float)
@@ -805,6 +805,7 @@ def main(args):
         "fixed_min_counts": args.min_counts,
         "mad_total_counts_n": args.mad_total_counts,
         "mad_n_genes_n": args.mad_n_genes,
+        "mad_upper_only": args.mad_upper_only,
         "scrublet_enabled": args.enable_scrublet,
         "scrublet_failure_policy": args.scrublet_failure_policy,
         "scrublet_status": scrublet_status,
@@ -837,6 +838,7 @@ if __name__ == "__main__":
     parser.add_argument("--barcode-filter", choices=["none", "knee", "knee2"], default="knee")
     parser.add_argument("--mad-total-counts", type=float, default=5)
     parser.add_argument("--mad-n-genes", type=float, default=5)
+    parser.add_argument("--mad-upper-only", action="store_true")
     parser.add_argument("--enable-scrublet", action="store_true")
     parser.add_argument("--scrublet-expected-doublet-rate", type=float, default=0.08)
     parser.add_argument("--scrublet-n-prin-comps", type=int, default=30)

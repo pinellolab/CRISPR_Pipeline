@@ -121,3 +121,110 @@ backends use `log(max(total_guide_umis, 1))` for guide-depth adjustment. Negativ
 or non-finite guide counts remain errors; RNA depth and detected-gene counts
 must be positive. This does not assign a guide to a zero-guide cell or relax
 perturbation eligibility. Raw counts and assignment layers remain unchanged.
+
+## pysceptre (`INFERENCE_method='pysceptre'`)
+
+`pysceptre` runs the Python port of SCEPTRE (`bin/inference_pysceptre.py`) on the predefined-pairs or cis pair universe, using the same `mudata_inference_input.h5mu` and `inference_mode.json` (MOI, control group) as the R SCEPTRE and PerTurbo branches; the NTC calibration subworkflow and the IGVF export package are not available for this method (both require `INFERENCE_method` `default` or `sceptre,perturbo`). Per-element tests use the union of a target's guides' assigned cells; `INFERENCE_PYSCEPTRE_per_guide=true` (default) additionally tests each targeting guide on its own cells as a singleton target. A matched calibration pass regroups non-targeting guides into synthetic targets (`INFERENCE_PYSCEPTRE_calibration_group_size` guides per group, `INFERENCE_PYSCEPTRE_calibration_groups_per_gene` groups per tested response gene) and reports them under `pysceptre_inference/calibration_summary.tsv`. It reuses `INFERENCE_SCEPTRE_side` and `INFERENCE_SCEPTRE_resampling_approximation` from the R SCEPTRE settings above rather than duplicating them.
+
+
+`GUIDE_ASSIGNMENT_method='pysceptre'` calls guides with the same engine. It runs once on the whole-run MuData, not per measurement set, so the mixture model conditions on the covariates in `GUIDE_ASSIGNMENT_PYSCEPTRE_covariates` (a comma-separated list of `obs` columns, default `batch`), and writes the `guide_assignment` layer like the other callers. `GUIDE_ASSIGNMENT_PYSCEPTRE_probability_threshold`, `_n_nonzero_cells_cutoff` and `_backup_threshold` follow pysceptre's mixture-assignment arguments.
+
+### Software environment
+
+No container is built for pysceptre. `guide_assignment_pysceptre` and `inference_pysceptre` declare `conda "modules/local/guide_assignment_pysceptre/environment.yml"`, which pins pysceptre to a commit (it has no PyPI release yet). With conda enabled, Nextflow builds that environment on first use. To reuse a prebuilt environment while the rest of the pipeline runs in containers, add to your site config:
+
+```groovy
+process {
+    withName: 'guide_assignment_pysceptre|inference_pysceptre' {
+        conda = '/path/to/pysceptre_env'   // built from environment.yml
+        container = null                   // run these two processes outside the container
+    }
+}
+conda {
+    enabled = true
+}
+```
+
+Both scripts fork `task.cpus` single-threaded workers, so request CPUs for these two processes accordingly.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `INFERENCE_PYSCEPTRE_min_cells_per_target` | `50` | Minimum cells carrying a target's (or, per-guide, one guide's) assigned guides for pysceptre to test it; below this the target is reported `below_min_cells`. |
+| `INFERENCE_PYSCEPTRE_n_nonzero_trt_thresh` | `7` | Pairwise QC: minimum nonzero-response treated cells. |
+| `INFERENCE_PYSCEPTRE_n_nonzero_cntrl_thresh` | `7` | Pairwise QC: minimum nonzero-response control cells. |
+| `INFERENCE_PYSCEPTRE_cellwise_qc_range` | `0.01,0.99` | Quantile range for sceptre's cellwise QC on response UMIs and detected genes. |
+| `INFERENCE_PYSCEPTRE_alpha` | `0.05` | Benjamini-Hochberg threshold for the discovery and calibration families. |
+| `INFERENCE_PYSCEPTRE_seed` | `4` | Seed for resampling and matched-calibration group draws. |
+| `INFERENCE_PYSCEPTRE_per_guide` | `true` | Also test each targeting guide as a singleton target. |
+| `INFERENCE_PYSCEPTRE_calibration_group_size` | `6` | Non-targeting guides per synthetic calibration target. |
+| `INFERENCE_PYSCEPTRE_calibration_groups_per_gene` | `3` | Synthetic calibration targets drawn per tested response gene. |
+
+Tests run at pair grain. Every (target, gene) pair in `uns['pairs_to_test']` is one per-element test and every (guide, gene) pair is one per-guide test, each with its own p-value; an element the pairing strategy pairs with several genes (the default strategy's cis subset, for example) is tested against each of them, and a (guide, gene) pair listed more than once is tested once. A pair whose gene was filtered out of the gene matrix is reported with `not_testable_gene_filtered` rather than silently dropped, even when the same target's other genes are tested; a target or guide below `INFERENCE_PYSCEPTRE_min_cells_per_target` is reported `below_min_cells`. Both statuses carry a `NaN` p-value and are excluded from the Benjamini-Hochberg family, which is computed over the pairs actually tested (per-element and per-guide are separate families).
+
+Outputs, published under `${outdir}/inference/`:
+
+- `pysceptre_per_element_output.tsv.gz` — one row per (target, gene) pair, in the R SCEPTRE schema: `gene_id`, `intended_target_name`, `intended_target_chr`, `intended_target_start`, `intended_target_end`, `fold_change`, `se_fold_change`, `log2_fc`, `p_value`, `q_value` (BH), then `n_nonzero_trt`, `n_nonzero_cntrl`, `n_cells_target`, `pass_qc`, `test_status`.
+- `pysceptre_per_guide_output.tsv.gz` — one row per (guide, gene) pair: `gene_id`, `guide_id`, `p_value`, `q_value`, `fold_change`, `se_fold_change`, `log2_fc`, then the same five QC/status columns. Empty (header only) when `INFERENCE_PYSCEPTRE_per_guide=false`.
+- `pysceptre_inference/discovery_results.tsv` — the per-element results in pysceptre's own column names: `response_id` (gene-matrix row; empty when the gene is absent), `grna_target` (`intended_target_key`), `intended_target_name`, `n_nonzero_trt`, `n_nonzero_cntrl`, `pass_qc`, `n_cells_target`, `fold_change`, `log_2_fold_change`, `p_value`, `p_value_bh`, `significant`, `test_status`.
+- `pysceptre_inference/cells_per_target.tsv` — one row per target: `intended_target_name`, `n_guides`, `n_cells_target`, `status` (`not_testable_gene_filtered` only when none of the target's genes is in the gene matrix).
+- `pysceptre_inference/calibration_matched.tsv`, `calibration_summary.tsv`, `inference_summary.tsv` and `plots/`.
+
+`test_status` is one of `not_testable_gene_filtered`, `below_min_cells`, `failed_pairwise_qc`, `significant` or `not_significant`. `inference_mudata.h5mu` carries the same tables as `uns['per_element_results']`, `uns['per_guide_results']` and the annotated `uns['local_analysis_per_element_results']` / `uns['local_analysis_per_guide_results']`, with `uns['inference_method'] = 'pysceptre'`.
+
+## Choosing inference covariates
+
+`INFERENCE_COV_*` controls what `bin/inference_covariates.py`'s `materialize_shared_covariates` writes into both inference methods' design; `bin/prepare_inference.py` converts each parameter into a `--cov-*` CLI flag with the exact same meaning, so the table below is also the parameter's behavior as a flag.
+
+| Parameter | Default | Term it adds | Turn it off when | Turn it on when |
+| --- | --- | --- | --- | --- |
+| `INFERENCE_COV_MITOCHONDRIAL` | `false` | `percent_mito` (pre-feature-filter mitochondrial fraction) | Default off: it is a post-treatment covariate (see warning below). | A sensitivity analysis specifically wants a mitochondrial-fraction term, and the calibration sweep below supports it. |
+| `INFERENCE_COV_BATCH` | `true` | `batch`, the measurement-set factor (categorical) | A custom covariate (`cov_*`) is set at measurement-set level and would be collinear with full batch adjustment (e.g. `cov_day`, `cov_sub`, `cov_rep` defined once per measurement set); see [samplesheet covariates](samplesheet_covariates.md). | Default on; leave on unless a documented collinearity forces it off. |
+| `INFERENCE_COV_RIBOSOMAL` | `false` | `percent_ribo` (pre-feature-filter ribosomal fraction) | Default off; also off if the column is absent (the pipeline fails loudly rather than silently skipping it). | Same reasoning as mitochondrial fraction: opt-in sensitivity analysis, and it is also a post-treatment quantity. |
+| `INFERENCE_COV_DETECTED_GENES` | `true` | `log num_expressed_genes` (full gene matrix) | Rarely; this is part of the PR #101 default depth model. | Default on. |
+| `INFERENCE_COV_GUIDE_COUNT` | `false` | `assigned_guide_count` (from `guide.layers['guide_assignment']`) | Default off. | Opt-in sensitivity analysis for MOI-related confounding. |
+| `INFERENCE_COV_GUIDE_UMIS` | `true` | `log total_guide_umis` (raw guide matrix) | Rarely; part of the PR #101 default depth model. | Default on. |
+| `INFERENCE_COV_CUSTOM` | `'auto'` | One term per selected `cov_*` samplesheet column (numeric as-is; categorical as reference-coded dummies) | `'none'` when no `cov_*` column should enter the model, or when an `auto`-selected column would be constant or collinear with batch (see below). | `'auto'` (every `cov_*` column) or an explicit comma-separated list, e.g. `'cov_sub,cov_rep'`. |
+
+`log total_gene_umis` (RNA library size) is always in the design; it is PerTurbo's size-factor key as well as a covariate, and none of the switches above disable it.
+
+**Post-treatment covariates.** Mitochondrial and ribosomal fraction are measured after the perturbation, not before it: a knockdown can itself change % mito (e.g. through stress or metabolic shifts), which makes `percent_mito` a potential collider rather than a clean confounder. NTC calibration cannot detect this kind of bias, because non-targeting-control cells are never perturbed — adding `percent_mito` can look perfectly calibrated under NTC calibration and still bias on-target effect estimates. Treat `INFERENCE_COV_MITOCHONDRIAL`/`INFERENCE_COV_RIBOSOMAL` as sensitivity analyses to report alongside the default model, not silent replacements for it.
+
+**`INFERENCE_COV_CUSTOM` and samplesheet `cov_*` columns.** Any samplesheet column named `cov_*` is measurement-set-level metadata (see [samplesheet covariates](samplesheet_covariates.md)); `'auto'` includes every one of them, `'none'` disables all of them (while they remain available as PCA/UMAP overlays), and a comma-separated list selects specific ones. A requested or auto-selected column that is constant, has more than 15 levels, or is collinear with another selected term (most commonly `batch`) fails the run before inference rather than being silently dropped — except a *constant* `batch` or depth term, which is the one case the pipeline drops automatically, because a single-measurement-set run cannot estimate a batch effect at all. In particular, a `cov_day`, `cov_sub` or `cov_rep` column recorded once per measurement set is collinear with `batch`; for a single-day (or otherwise single-batch) run, set `INFERENCE_COV_CUSTOM='none'` (or `INFERENCE_COV_BATCH=false` if the finer covariate is the one you actually want) rather than leaving `'auto'` to fail the run.
+
+**Difference from `GUIDE_ASSIGNMENT_PYSCEPTRE_covariates`.** That parameter is a separate, earlier step: pysceptre's mixture-based guide *assignment* reads the named columns directly from `obs` (falling back to `gene.obs`) and treats them as categorical (dummy-coded) terms in the assignment model, before any guide is assigned. `INFERENCE_COV_*` instead governs the *inference* design, built afterward by `materialize_shared_covariates` from the assignment-layer-aware MuData; the two are independent and may name different covariates (for example, assignment conditioning on `batch` alone while inference also adds `INFERENCE_COV_GUIDE_COUNT`).
+
+### Selecting a design by NTC calibration (no discovery)
+
+`bin/sweep_inference_covariates.py` scores candidate `INFERENCE_COV_*` designs by matched NTC calibration only — the same cellwise QC and matched-negative-control-group check `inference_pysceptre.py` runs, via its `--calibration-only` flag, which skips discovery entirely and writes just `calibration_matched.tsv`, `calibration_summary.tsv` and `inference_summary.tsv`. Selecting a design from calibration behavior alone (never from how many discovery hits a design produces) avoids p-hacking the covariate choice: calibration behavior is a property of the model, not of the biology being tested.
+
+`assets/covariate_sweep_designs.tsv` ships five designs to compare:
+
+| Design | What it tests |
+| --- | --- |
+| `counts_only` | Depth and detected genes only (no batch, no guide UMIs) — the pre-PR #101 sceptre auto formula. |
+| `pipeline_default_no_custom` | The current pipeline defaults except `INFERENCE_COV_CUSTOM='none'` (the pipeline default is `'auto'`), so no samplesheet `cov_*` column enters the model. |
+| `default_plus_mito` | Defaults plus mitochondrial fraction. |
+| `default_plus_ribo` | Defaults plus ribosomal fraction. |
+| `counts_sub_rep` | No batch term; `cov_sub,cov_rep` instead, for runs where batch is collinear with a finer samplesheet covariate. |
+
+Worked example, on a pre-inference checkpoint MuData (`ANALYSIS_mode='checkpoint'` writes `preinference_mudata.h5mu`; a `mudata_inference_input.h5mu` with `guide.layers['guide_assignment']` already present also works):
+
+```bash
+python bin/sweep_inference_covariates.py preinference_mudata.h5mu \
+    --pairs pairs_to_test.csv \
+    --designs assets/covariate_sweep_designs.tsv \
+    --mode-json inference_mode.json \
+    --outdir covariate_sweep \
+    --n-jobs 8
+```
+
+This writes, under `covariate_sweep/`:
+
+- `<design>/` — the `--calibration-only` run for that design.
+- `covariate_sweep_summary.tsv` — one row per design: `status` (`ok`, or `failed` when the design could not run, e.g. it names `INFERENCE_COV_CUSTOM` columns the MuData lacks), `error` (the failure message, else empty), `n_design_columns`, `n_calibration_pairs`, `lambda_gc` (genomic-control inflation; want close to 1), `frac_p_lt_0.05` (want close to 0.05), `n_bh_rejections` (want 0 among negative controls), plus a one-sample Kolmogorov-Smirnov statistic/p-value of the calibration p-values against Uniform(0, 1).
+- `covariate_sweep_qq.png`/`.pdf`/`_data.tsv` — one QQ panel per design that ran, with λ_GC in the title.
+- `recommended_config.txt` — ready-to-paste `INFERENCE_COV_*` lines for the recommended design, or a comment explaining that none qualified.
+
+A failed design does not stop the sweep: the remaining designs still run, the failure is recorded in the summary with `NaN` metrics, and a failed design is never recommended. The script exits non-zero only when every design fails.
+
+The recommendation rule, applied to `covariate_sweep_summary.tsv` and never to a discovery result: among designs with `n_bh_rejections == 0`, `abs(lambda_gc - 1) <= 0.1` and `frac_p_lt_0.05 <= 0.075`, pick the one with the fewest design columns (the simplest model that still calibrates); ties go to the design with `lambda_gc` closest to 1. If no design qualifies, `recommended_config.txt` says so instead of guessing, and the summary and QQ figure are still worth reading by hand — a borderline `lambda_gc` paired with a reasonable `frac_p_lt_0.05` may still be an acceptable, documented choice.

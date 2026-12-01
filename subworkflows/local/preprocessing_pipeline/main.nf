@@ -21,6 +21,10 @@ workflow preprocessing_pipeline {
     // unavailable, even if ENABLE_SCRUBLET remains true in a shared config.
     scrublet_enabled = params.ENABLE_SCRUBLET && !params.ENABLE_DATA_HASHING
     scrublet_expected_doublet_rate = params.SCRUBLET_expected_doublet_rate != null ? (params.SCRUBLET_expected_doublet_rate as Double) : (params.SCRUBLET_assay_type == 'cc-perturb-seq' ? 0.025 : 0.08)
+    // A command-line `--QC_MAD_upper_only false` reaches here as the text
+    // 'false', which Groovy reads as true; decide on the text instead.
+    mad_upper_only = params.QC_MAD_upper_only == true ||
+        (params.QC_MAD_upper_only != null && params.QC_MAD_upper_only.toString().trim().toLowerCase() in ['true', '1', 'yes'])
     Preprocessed_AnnData = PreprocessAnnData(
         trans_out_dir,
         parsed_covariate_value,
@@ -29,6 +33,7 @@ workflow preprocessing_pipeline {
         params.QC_barcode_filter,
         params.QC_MAD_total_counts,
         params.QC_MAD_n_genes,
+        mad_upper_only,
         scrublet_enabled,
         scrublet_expected_doublet_rate,
         params.SCRUBLET_n_prin_comps,

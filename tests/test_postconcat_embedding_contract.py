@@ -1,6 +1,25 @@
+import importlib.util
 from pathlib import Path
 
+import pandas as pd
+
 ROOT = Path(__file__).parents[1]
+
+
+def load_script(name):
+    path = ROOT / "bin" / name
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+EMBEDDING_QC = load_script("postconcat_embedding_qc.py")
+
+
+class FakeArgs:
+    batch_key = "batch"
+
 
 def test_pre_and_post_clone_use_independent_raw_sources():
     workflow = (ROOT/'workflows/crispr_pipeline/main.nf').read_text()
@@ -32,3 +51,25 @@ def test_counts_not_normalized_in_place():
 def test_concat_defers_filters():
     script = (ROOT/'bin/concat_preprocessed_rna.py').read_text()
     assert script.index('if args.defer_global_qc:') < script.index('mito_keep =')
+
+
+def test_embedding_color_keys_includes_clone_annotations_when_present():
+    obs_with_clones = pd.DataFrame(
+        {
+            "batch": ["a"],
+            "total_counts": [1],
+            "n_genes_by_counts": [1],
+            "pct_counts_mt": [1],
+            "n_guides_assigned": [1],
+            "is_clonal": [True],
+            "clone_size": [2],
+        }
+    )
+    keys = EMBEDDING_QC.embedding_color_keys(FakeArgs(), obs_with_clones)
+    assert "is_clonal" in keys
+    assert "clone_size" in keys
+
+    obs_without_clones = obs_with_clones.drop(columns=["is_clonal", "clone_size"])
+    keys_without = EMBEDDING_QC.embedding_color_keys(FakeArgs(), obs_without_clones)
+    assert "is_clonal" not in keys_without
+    assert "clone_size" not in keys_without

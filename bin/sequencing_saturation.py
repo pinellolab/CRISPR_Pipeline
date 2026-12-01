@@ -206,6 +206,8 @@ def analyze_bus(bus_path, selected, ec_to_gene, fractions, chunk_records=1_000_0
         "saturation": saturation,
         "median_umis": np.median(umi_matrix, axis=0),
         "median_genes": np.median(gene_matrix, axis=0),
+        "mean_umis_per_cell": umi_matrix.mean(axis=0),
+        "mean_genes_per_cell": gene_matrix.mean(axis=0),
         "per_cell_umis": umi_matrix,
         "per_cell_genes": gene_matrix,
     }
@@ -223,6 +225,8 @@ def build_rows(label, result, fractions):
             "sequencing_saturation": float(result["saturation"][i]),
             "median_umis_per_cell": float(result["median_umis"][i]),
             "median_genes_per_cell": float(result["median_genes"][i]),
+            "mean_umis_per_cell": float(result["mean_umis_per_cell"][i]),
+            "mean_genes_per_cell": float(result["mean_genes_per_cell"][i]),
         }
         for i, fraction in enumerate(fractions)
     ]
@@ -232,7 +236,8 @@ def plot_curves(table, outdir, save=True):
     """3-panel 10x-style rarefaction curves: saturation, median UMIs and genes.
 
     One lightgray line per measurement set ("batch"), the combined "all"
-    curve in gray with a heavier line. Writes sequencing_saturation_curve.{png,pdf}
+    curve in gray with a heavier line (matching
+    plot_mean_reads_vs_umis). Writes sequencing_saturation_curve.{png,pdf}
     plus its _data.tsv into outdir via the shared plot_style helpers.
     """
     from plot_style import SINGLE_COLOR, save_figure, set_style
@@ -252,7 +257,7 @@ def plot_curves(table, outdir, save=True):
     axes[1].set_ylabel("Median UMIs per cell")
     axes[2].set_ylabel("Median genes per cell")
     for ax in axes:
-        ax.set_xlabel("Mean usable reads per retained cell")
+        ax.set_xlabel("Mean gene reads per cell")
         ax.grid(alpha=0.2)
     axes[0].legend(frameon=False)
     fig.suptitle("10x-style sequencing-depth rarefaction", fontweight="bold")
@@ -268,6 +273,68 @@ def plot_curves(table, outdir, save=True):
         ],
     ].copy()
     save_figure(fig, outdir, "sequencing_saturation_curve", data, save=save)
+    plt.close(fig)
+
+
+def plot_mean_reads_vs_umis(table, outdir, save=True):
+    """Saturation curve of mean UMIs per cell versus mean gene reads per cell.
+
+    One lightgray line per measurement set ("batch"), the combined "all"
+    curve in gray with a heavier line, and a thin dashed y = x reference
+    line spanning the plotted data range. Writes
+    sequencing_saturation_mean_reads_vs_umis.{png,pdf} plus its _data.tsv
+    into outdir via the shared plot_style helpers.
+    """
+    from plot_style import SINGLE_COLOR, save_figure, set_style
+
+    set_style()
+    fig, ax = plt.subplots(1, 1, figsize=(5, 5))
+    n_sets = table.loc[table["batch"] != "all", "batch"].nunique()
+    for batch, group in table.groupby("batch", sort=False):
+        group = group.sort_values("mean_reads_per_cell")
+        if batch == "all":
+            ax.plot(
+                group["mean_reads_per_cell"],
+                group["mean_umis_per_cell"],
+                color=SINGLE_COLOR,
+                linewidth=2,
+                label="all",
+            )
+        else:
+            ax.plot(
+                group["mean_reads_per_cell"],
+                group["mean_umis_per_cell"],
+                color="lightgray",
+                linewidth=1,
+            )
+    data_min = min(
+        table["mean_reads_per_cell"].min(), table["mean_umis_per_cell"].min()
+    )
+    data_max = max(
+        table["mean_reads_per_cell"].max(), table["mean_umis_per_cell"].max()
+    )
+    ax.plot(
+        [data_min, data_max],
+        [data_min, data_max],
+        color="black",
+        linewidth=0.8,
+        linestyle="--",
+    )
+    ax.set_xlabel("Mean gene reads per cell")
+    ax.set_ylabel("Mean UMIs per cell")
+    ax.text(
+        0.05,
+        0.95,
+        f"n={n_sets}",
+        transform=ax.transAxes,
+        ha="left",
+        va="top",
+    )
+    fig.tight_layout()
+    data = table.loc[:, ["batch", "mean_reads_per_cell", "mean_umis_per_cell"]].copy()
+    save_figure(
+        fig, outdir, "sequencing_saturation_mean_reads_vs_umis", data, save=save
+    )
     plt.close(fig)
 
 
@@ -317,6 +384,8 @@ def main():
         "saturation": 1.0 - expected_umis / expected_reads,
         "median_umis": np.median(cell_umis, axis=0),
         "median_genes": np.median(cell_genes, axis=0),
+        "mean_umis_per_cell": cell_umis.mean(axis=0),
+        "mean_genes_per_cell": cell_genes.mean(axis=0),
     }
     results.extend(build_rows("all", combined, fractions))
     table = pd.DataFrame(results)
@@ -324,6 +393,7 @@ def main():
     endpoint = table.loc[np.isclose(table["downsample_fraction"], 1.0)].copy()
     endpoint.to_csv(outdir / "sequencing_saturation_metrics.tsv", sep="\t", index=False)
     plot_curves(table, outdir)
+    plot_mean_reads_vs_umis(table, outdir)
     metadata = {
         "method": "10x-style analytic read downsampling from corrected, sorted BUS records",
         "definition": "1 - unique(cell barcode, UMI, gene) molecules / usable reads",

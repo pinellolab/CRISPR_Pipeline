@@ -89,6 +89,7 @@ def _make_synthetic_inputs():
             "n_genes_by_counts": rng.integers(20, 60, N_OBS),
             "pct_counts_mt": rng.uniform(0, 20, N_OBS),
             "n_guides_assigned": rng.integers(0, 3, N_OBS),
+            "is_clonal": rng.choice([True, False], size=N_OBS),
             "cov_group26": rng.permutation(tiled_levels),
         },
         index=barcodes,
@@ -267,3 +268,44 @@ def test_true_false_key_uses_two_category_colors_with_true_dark():
         "is_flagged", series
     )
     assert palette == {"False": TWO_CATEGORY_COLORS[0], "True": TWO_CATEGORY_COLORS[1]}
+
+
+def test_is_clonal_uses_two_category_colors_with_clonal_dark():
+    series = pd.Series(["True", "False", "True"])
+    palette, _legend_loc, _note = EMBEDDING_QC.resolve_embedding_palette(
+        "is_clonal", series
+    )
+    assert palette == {"False": TWO_CATEGORY_COLORS[0], "True": TWO_CATEGORY_COLORS[1]}
+    assert palette["True"] == "#404040"
+    assert palette["False"] == "#CCCCCC"
+
+
+def test_is_clonal_panel_draws_light_category_first_with_a_visible_edge(embedding_run):
+    """The near-invisible light category must draw
+    first (dark on top) and get a non-white edge, in the actual rendered
+    umap_qc_panel figure (not just the resolved palette in isolation).
+    """
+    import matplotlib.colors as mcolors
+    from plot_style import LIGHT_CATEGORY_EDGE_COLOR
+
+    _outdir, _result, figs, _palettes = embedding_run
+    fig = figs["umap_qc_panel"]
+    ax = next(a for a in fig.get_axes() if a.get_title() == "is_clonal")
+    collections = ax.collections
+    assert len(collections) >= 2, (
+        "expected one scatter collection per is_clonal category"
+    )
+
+    light_collection, dark_collection = collections[0], collections[1]
+    assert np.allclose(
+        light_collection.get_facecolor()[0], mcolors.to_rgba(TWO_CATEGORY_COLORS[0])
+    )
+    assert np.allclose(
+        dark_collection.get_facecolor()[0], mcolors.to_rgba(TWO_CATEGORY_COLORS[1])
+    )
+
+    light_edge = light_collection.get_edgecolor()[0]
+    assert not np.allclose(light_edge[:3], [1.0, 1.0, 1.0]), (
+        "light category edge must not be white"
+    )
+    assert np.allclose(light_edge[:3], mcolors.to_rgb(LIGHT_CATEGORY_EDGE_COLOR))

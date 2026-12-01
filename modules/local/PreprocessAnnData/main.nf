@@ -12,6 +12,7 @@ process PreprocessAnnData {
     val barcode_filter
     val mad_total_counts
     val mad_n_genes
+    val mad_upper_only
     val enable_scrublet
     val scrublet_expected_doublet_rate
     val scrublet_n_prin_comps
@@ -29,6 +30,7 @@ process PreprocessAnnData {
         def mmArg = params.use_multimapping ? '--use-multimapping' : ''
         def scrubletArg = enable_scrublet ? '--enable-scrublet' : ''
         def scrubletFallbackArg = scrublet_adaptive_pca_fallback ? '--scrublet-adaptive-pca-fallback' : ''
+        def madUpperOnlyArg = mad_upper_only ? '--mad-upper-only' : ''
         """
         export MPLCONFIGDIR="./tmp/mplconfigdir"
         mkdir -p \${MPLCONFIGDIR}
@@ -43,6 +45,6 @@ process PreprocessAnnData {
             --scrublet-expected-doublet-rate ${scrublet_expected_doublet_rate} \
             --scrublet-n-prin-comps ${scrublet_n_prin_comps} \
             --scrublet-failure-policy ${scrublet_failure_policy} \
-            ${scrubletArg} ${scrubletFallbackArg} ${bcArg} ${mmArg}
+            ${scrubletArg} ${scrubletFallbackArg} ${madUpperOnlyArg} ${bcArg} ${mmArg}
         """
 }

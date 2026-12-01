@@ -260,13 +260,16 @@ def _density_profile(values: np.ndarray, n_grid: int = VIOLIN_GRID_POINTS):
     return grid, density / density.max()
 
 
-def _draw_violin(
+def draw_violin(
     ax, values, pos, color, side="both", half_width=VIOLIN_HALF_WIDTH, alpha=0.5
 ):
     """Fill a violin (or its left half) at pos and draw a black median line.
 
     side is "both" for a full violin or "left" for the half violin of a
-    raincloud plot (body only at x <= pos). Returns the median.
+    raincloud plot (body only at x <= pos). Returns the median. Public (no
+    longer underscore-prefixed) so callers outside this module can draw the
+    half-violin side of a raincloud plot (e.g. bin/pysceptre_plots.py's
+    knockdown raincloud) without duplicating the density/median logic.
     """
     grid, density = _density_profile(values)
     width = half_width * density
@@ -406,7 +409,7 @@ def violin_jitter(
             continue
         drawn = transform(values) if transform is not None else values
         color = palette.get(group, "gray")
-        _draw_violin(ax, drawn, pos, color, side="both")
+        draw_violin(ax, drawn, pos, color, side="both")
 
         shown = drawn
         if drawn.size > max_points:

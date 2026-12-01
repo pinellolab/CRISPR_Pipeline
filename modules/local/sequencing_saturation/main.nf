@@ -36,6 +36,9 @@ process sequencing_saturation {
               sequencing_saturation/sequencing_saturation_metrics.tsv \
               sequencing_saturation/sequencing_saturation_curve.png \
               sequencing_saturation/sequencing_saturation_curve.pdf \
-              sequencing_saturation/sequencing_saturation_curve_data.tsv
+              sequencing_saturation/sequencing_saturation_curve_data.tsv \
+              sequencing_saturation/sequencing_saturation_mean_reads_vs_umis.png \
+              sequencing_saturation/sequencing_saturation_mean_reads_vs_umis.pdf \
+              sequencing_saturation/sequencing_saturation_mean_reads_vs_umis_data.tsv
         """
 }

@@ -33,22 +33,42 @@ def _normalize_pairs_schema(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def main(guide_inference, mudata_path, subset_for_cis=False, covariate_config=None):
-    print(f"Reading guide inference file from {guide_inference}...")
-    guide_inference_df = pd.read_csv(guide_inference)
-    guide_inference_df = _normalize_pairs_schema(guide_inference_df)
+def covariate_config_from_flags(
+    mito, batch, ribo, detected_genes, guide_count, guide_umis, custom
+) -> dict:
+    """Convert the pipeline's ``--cov-*`` CLI string values into a covariate config.
 
-    print(f"Reading mudata file from {mudata_path}...")
-    mudata = mu.read_h5mu(mudata_path)
-    # The inference covariates are normally already here from mudata_concat.py.
-    # For a user-supplied MuData that skipped that step, derive them now, while
-    # the matrices are still whole: the cis subset below drops guides and genes,
-    # and a depth re-derived from a narrowed matrix would be wrong.
-    ensure_inference_covariates(mudata)
+    Each boolean-flag argument is the literal ``--cov-*`` string value
+    (``"true"``, ``"false"`` or ``None`` for an omitted flag); ``custom`` is
+    the free-form spec passed straight through. The comparisons mirror the
+    Nextflow defaults in ``nextflow.config``'s ``INFERENCE_COV_*`` (mito,
+    ribo and guide_count default off; batch, detected_genes and guide_umis
+    default on), so an omitted flag (``None``) behaves like the pipeline's
+    default. ``bin/sweep_inference_covariates.py`` reuses this function so a
+    ``covariate_sweep_designs.tsv`` row maps to exactly the config a Nextflow
+    run with the same ``INFERENCE_COV_*`` values would produce.
+    """
+    return {
+        "mito": mito != "false",
+        "batch": batch != "false",
+        "ribo": ribo == "true",
+        "detected_genes": detected_genes != "false",
+        "guide_count": guide_count == "true",
+        "guide_umis": guide_umis != "false",
+        "custom": custom,
+    }
 
-    if "gene" not in mudata.mod or "guide" not in mudata.mod:
-        raise KeyError("Mudata file is missing 'gene' or 'guide' modality.")
 
+def build_pairs_to_test(guide_inference_df: pd.DataFrame, mudata) -> pd.DataFrame:
+    """The h5mu-safe ``pairs_to_test`` frame ``main()`` writes to ``uns``.
+
+    Shared with ``bin/sweep_inference_covariates.py`` so a covariate sweep
+    tests exactly the pairs a pipeline run would, rather than a
+    reimplementation that could silently drift from this one. Mutates
+    ``mudata.mod["guide"].var`` in place (adds the intended-target-group
+    columns ``enrich_pairs_with_target_metadata`` needs), the same side
+    effect ``main()`` always had.
+    """
     gvar = annotate_intended_target_groups(mudata.mod["guide"].var)
     mudata.mod["guide"].var = gvar
 
@@ -95,7 +115,26 @@ def main(guide_inference, mudata_path, subset_for_cis=False, covariate_config=No
     # string columns (gene/guide ids, target names, chromosomes) can round-trip
     # through .uns as pandas categoricals -- both anndata and R's MuData package
     # preserve this encoding, and it's far more compact on disk than plain strings.
-    mudata.uns["pairs_to_test"] = make_h5mu_safe_dataframe(subset)
+    return make_h5mu_safe_dataframe(subset)
+
+
+def main(guide_inference, mudata_path, subset_for_cis=False, covariate_config=None):
+    print(f"Reading guide inference file from {guide_inference}...")
+    guide_inference_df = pd.read_csv(guide_inference)
+    guide_inference_df = _normalize_pairs_schema(guide_inference_df)
+
+    print(f"Reading mudata file from {mudata_path}...")
+    mudata = mu.read_h5mu(mudata_path)
+    # The inference covariates are normally already here from mudata_concat.py.
+    # For a user-supplied MuData that skipped that step, derive them now, while
+    # the matrices are still whole: the cis subset below drops guides and genes,
+    # and a depth re-derived from a narrowed matrix would be wrong.
+    ensure_inference_covariates(mudata)
+
+    if "gene" not in mudata.mod or "guide" not in mudata.mod:
+        raise KeyError("Mudata file is missing 'gene' or 'guide' modality.")
+
+    mudata.uns["pairs_to_test"] = build_pairs_to_test(guide_inference_df, mudata)
     # Resolve on the full guide/gene feature universe before cis feature subsetting.
     # Otherwise guide-count and guide-UMI covariates depend on tested-pair selection.
     materialize_shared_covariates(mudata, config=covariate_config)
@@ -180,13 +219,13 @@ if __name__ == "__main__":
     parser.add_argument("--cov-custom", default="auto")
 
     args = parser.parse_args()
-    config = {
-        "mito": args.cov_mito != "false",
-        "batch": args.cov_batch != "false",
-        "ribo": args.cov_ribo == "true",
-        "detected_genes": args.cov_detected_genes != "false",
-        "guide_count": args.cov_guide_count == "true",
-        "guide_umis": args.cov_guide_umis != "false",
-        "custom": args.cov_custom,
-    }
+    config = covariate_config_from_flags(
+        args.cov_mito,
+        args.cov_batch,
+        args.cov_ribo,
+        args.cov_detected_genes,
+        args.cov_guide_count,
+        args.cov_guide_umis,
+        args.cov_custom,
+    )
     main(args.guide_inference, args.mudata_path, args.subset_for_cis, config)

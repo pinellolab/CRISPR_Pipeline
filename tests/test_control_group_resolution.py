@@ -261,9 +261,10 @@ def test_both_processes_are_driven_by_the_resolution_not_by_the_raw_params():
     assert "--control-group-provenance ${control_group.perturbo_provenance}" in perturbo_module
 
     # Every method branch measures the mode once from the data and every call
-    # site passes that same map: four branches, three SCEPTRE calls, three
-    # PerTurbo calls, and nothing reads the parameter-only resolution directly.
-    assert workflow.count("resolve_inference_mode(") == 4
+    # site passes that same map: five branches (sceptre, pysceptre, perturbo,
+    # sceptre+perturbo, default), three SCEPTRE calls, three PerTurbo calls,
+    # and nothing reads the parameter-only resolution directly.
+    assert workflow.count("resolve_inference_mode(") == 5
     assert len(re.findall(r"inference_sceptre\(.*, mode\)", workflow)) == 3
     assert len(re.findall(r"inference_perturbo\(.*, mode\)", workflow)) == 3
     assert "control_group.sceptre_control_group)" not in workflow

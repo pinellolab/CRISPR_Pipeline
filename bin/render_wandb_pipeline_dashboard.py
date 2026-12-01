@@ -655,6 +655,18 @@ def image_family(path: Path) -> str:
         return "mapping"
     if "benchmark_output" in parts or path.stem.lower() == "tf_benchmark":
         return "evaluation"
+    if "post_concat_qc_violins" in value:
+        return "postconcat_qc"
+    # "pysceptre_on_target_volcano" would otherwise match the generic
+    # "volcano" -> evaluation rule below; pysceptre's own inference plots
+    # (calibration, on-target outcomes/volcano, cells-per-target, knockdown)
+    # belong in the inference family instead.
+    if any(term in value for term in (
+        "pysceptre_calibration_qq", "pysceptre_cells_per_target_hist",
+        "pysceptre_on_target_outcomes", "pysceptre_on_target_volcano",
+        "pysceptre_knockdown_raincloud",
+    )):
+        return "inference"
     if any(term in value for term in ("intended_target", "global_analysis", "evaluation", "volcano")):
         return "evaluation"
     if "figures" in parts and path.stem.lower() in {
@@ -698,7 +710,8 @@ def collect_images(root: Path | None, max_bytes: int = 38_000_000,
                   'leiden_resolution_sweep.png', 'leiden_sweep_umap.png',
                   'cell_cycle_by_measurement_set.png', 'postconcat_qc_flow.png',
                   'ntc_calibration_qq_guide.png', 'ntc_calibration_qq_element.png',
-                  'ntc_aucpr_curves_guide.png', 'ntc_aucpr_curves_element.png'}
+                  'ntc_aucpr_curves_guide.png', 'ntc_aucpr_curves_element.png',
+                  'pysceptre_calibration_qq.png'}
     candidates = []
     for path in root.rglob("*.png"):
         relative = path.relative_to(root)
