@@ -295,14 +295,14 @@ def packageIgvfResults(outdir) {
         }
     }
     def config = [
-        pipeline_name: manifestValue('name'),
-        pipeline_repository: manifestValue('homePage'),
-        pipeline_commit: manifestValue('full_commit'),
-        pipeline_branch: manifestValue('defaultBranch'),
-        nextflow_version: manifestValue('nextflow_version'),
-        pipeline_command: manifestValue('pipeline_command'),
-        run_name: manifestValue('run_name'),
-        completed_at: manifestValue('completed_at'),
+        pipeline_name: manifestValue.call('name'),
+        pipeline_repository: manifestValue.call('homePage'),
+        pipeline_commit: manifestValue.call('full_commit'),
+        pipeline_branch: manifestValue.call('defaultBranch'),
+        nextflow_version: manifestValue.call('nextflow_version'),
+        pipeline_command: manifestValue.call('pipeline_command'),
+        run_name: manifestValue.call('run_name'),
+        completed_at: manifestValue.call('completed_at'),
         resolved_parameters: runParams,
         source_manifest: manifestContent,
         project_nextflow_config: Files.readString(root.resolve('pipeline_info/nextflow.config')),

@@ -73,7 +73,7 @@ workflow INFERENCE_FROM_MUDATA {
         error "INFERENCE_input_mudata file was not found: ${params.INFERENCE_input_mudata}"
     }
 
-    if (file(params.REFERENCE_gtf_local_path).exists()) {
+    if (params.REFERENCE_gtf_local_path && file(params.REFERENCE_gtf_local_path).exists()) {
         GTF_Reference = skipGTFDownload(file(params.REFERENCE_gtf_local_path))
     }
     else {
@@ -149,7 +149,7 @@ workflow CONTINUE_FROM_CHECKPOINT {
         error "One or more checkpoint continuation inputs do not exist."
     }
 
-    if (file(params.REFERENCE_gtf_local_path).exists()) {
+    if (params.REFERENCE_gtf_local_path && file(params.REFERENCE_gtf_local_path).exists()) {
         GTF_Reference = skipGTFDownload(file(params.REFERENCE_gtf_local_path))
     } else {
         if (!params.REFERENCE_gtf_download_path) {
