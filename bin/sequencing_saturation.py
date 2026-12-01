@@ -228,12 +228,24 @@ def build_rows(label, result, fractions):
     ]
 
 
-def plot_curves(table, output):
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
+def plot_curves(table, outdir, save=True):
+    """3-panel 10x-style rarefaction curves: saturation, median UMIs and genes.
+
+    One lightgray line per measurement set ("batch"), the combined "all"
+    curve in gray with a heavier line. Writes sequencing_saturation_curve.{png,pdf}
+    plus its _data.tsv into outdir via the shared plot_style helpers.
+    """
+    from plot_style import SINGLE_COLOR, save_figure, set_style
+
+    set_style()
+    fig, axes = plt.subplots(1, 3, figsize=(18, 5.5))
     for batch, group in table.groupby("batch", sort=False):
-        style = {"linewidth": 3, "color": "#1f2937"} if batch == "all" else {"alpha": 0.65}
+        if batch == "all":
+            style = {"linewidth": 2, "color": SINGLE_COLOR, "label": "all"}
+        else:
+            style = {"linewidth": 1, "color": "lightgray"}
         x = group["mean_reads_per_cell"]
-        axes[0].plot(x, 100 * group["sequencing_saturation"], marker="o", label=batch, **style)
+        axes[0].plot(x, 100 * group["sequencing_saturation"], marker="o", **style)
         axes[1].plot(x, group["median_umis_per_cell"], marker="o", **style)
         axes[2].plot(x, group["median_genes_per_cell"], marker="o", **style)
     axes[0].set_ylabel("Sequencing saturation (%)")
@@ -242,10 +254,20 @@ def plot_curves(table, output):
     for ax in axes:
         ax.set_xlabel("Mean usable reads per retained cell")
         ax.grid(alpha=0.2)
-    axes[0].legend(fontsize=8, frameon=False)
+    axes[0].legend(frameon=False)
     fig.suptitle("10x-style sequencing-depth rarefaction", fontweight="bold")
     fig.tight_layout()
-    fig.savefig(output, dpi=180, facecolor="white")
+    data = table.loc[
+        :,
+        [
+            "batch",
+            "mean_reads_per_cell",
+            "sequencing_saturation",
+            "median_umis_per_cell",
+            "median_genes_per_cell",
+        ],
+    ].copy()
+    save_figure(fig, outdir, "sequencing_saturation_curve", data, save=save)
     plt.close(fig)
 
 
@@ -301,7 +323,7 @@ def main():
     table.to_csv(outdir / "sequencing_saturation_curve.tsv", sep="\t", index=False)
     endpoint = table.loc[np.isclose(table["downsample_fraction"], 1.0)].copy()
     endpoint.to_csv(outdir / "sequencing_saturation_metrics.tsv", sep="\t", index=False)
-    plot_curves(table, outdir / "sequencing_saturation_curve.png")
+    plot_curves(table, outdir)
     metadata = {
         "method": "10x-style analytic read downsampling from corrected, sorted BUS records",
         "definition": "1 - unique(cell barcode, UMI, gene) molecules / usable reads",

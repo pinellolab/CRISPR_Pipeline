@@ -17,6 +17,18 @@ import numpy as np
 import pandas as pd
 import scanpy as sc
 import scipy.sparse as sp
+from plot_style import (
+    CMAP_POSITIVE,
+    DAY_COLORS,
+    MIN_FONTSIZE,
+    SINGLE_COLOR,
+    TWO_CATEGORY_COLORS,
+    categorical_palette,
+    light_first_order,
+    save_figure,
+    scatter_edge_kwargs,
+    set_style,
+)
 
 
 CONTROL_TYPES = {'safe-targeting', 'non-targeting', 'negative control'}
@@ -159,6 +171,18 @@ def save(fig, path):
     plt.close(fig)
 
 
+def plot_postconcat_qc_flow(labels, outpath):
+    fig, ax = plt.subplots(figsize=(10, 7))
+    ax.axis('off')
+    for index, label in enumerate(labels):
+        y = 0.9 - index * 0.24
+        ax.text(.5, y, label, ha='center', va='center', fontsize=MIN_FONTSIZE,
+                bbox=dict(boxstyle='round,pad=.6', facecolor='#f0f9ff', edgecolor='#0284c7'))
+        if index:
+            ax.annotate('', xy=(.5, y+.075), xytext=(.5, y+.16), arrowprops=dict(arrowstyle='->'))
+    save(fig, outpath)
+
+
 def qc_observations(mdata, batch_key):
     gene = mdata.mod['gene']
     obs = gene.obs.copy()
@@ -280,44 +304,156 @@ def score_cell_cycle(temp, args):
     return result
 
 
+def panel_categorical_palette(labels):
+    """categorical_palette(labels), falling back to a cycling tab20+tab20b palette beyond 40 levels.
+
+    Used for measurement-set facet/overlay colouring, where a fixed-size
+    legend is not required and cycling colours for very large label counts
+    is preferable to raising.
+    """
+    try:
+        return categorical_palette(labels)
+    except ValueError:
+        base = list(plt.get_cmap("tab20").colors) + list(plt.get_cmap("tab20b").colors)
+        return {label: base[i % len(base)] for i, label in enumerate(labels)}
+
+
+def _is_categorical_key(series):
+    """True if an obs column should be coloured as categories, not a colour ramp.
+
+    pandas' is_numeric_dtype treats bool columns as numeric, which would
+    otherwise plot them as a 0/1 colour ramp instead of the two-category
+    palette.
+    """
+    return not pd.api.types.is_numeric_dtype(series) or pd.api.types.is_bool_dtype(series)
+
+
+def resolve_embedding_palette(key, series):
+    """Palette, legend location and overflow note for one embedding colour key.
+
+    Numeric (non-boolean) keys get no categorical palette here; the caller
+    applies CMAP_POSITIVE ("Blues") as a colour ramp instead. diff_day/cov_day
+    use DAY_COLORS when every observed level is in d0..d3. A True/False key
+    uses TWO_CATEGORY_COLORS, with True as the dark colour. Other
+    categoricals use categorical_palette (tab20, then tab20+tab20b above 20
+    levels). Beyond categorical_palette's 40-level limit, this falls back to
+    no palette and no legend, with a note for the panel, instead of raising.
+    """
+    if not _is_categorical_key(series):
+        return None, "right margin", None
+    levels = sorted(series.astype(str).unique())
+    n_levels = len(levels)
+    if key in ("diff_day", "cov_day") and set(levels) <= set(DAY_COLORS):
+        palette = DAY_COLORS
+    elif set(levels) <= {"False", "True"}:
+        palette = dict(zip(["False", "True"], TWO_CATEGORY_COLORS))
+    elif n_levels <= 40:
+        palette = categorical_palette(levels)
+    else:
+        return None, "none", f"{n_levels} levels; too many to colour distinctly"
+    legend_loc = "right margin" if n_levels <= 20 else "none"
+    return palette, legend_loc, None
+
+
+def build_embedding_data(adata, basis, colors, seed=0, max_cells=200_000):
+    """Coordinates and colour-key values plotted in one PCA/UMAP QC panel.
+
+    Subsamples to at most max_cells rows (fixed seed) when there are more
+    cells than that, so the saved _data.tsv stays small for large runs; the
+    rendered panel itself always uses every cell. Returns a DataFrame with
+    one row per (subsampled) cell: the barcode, the two embedding
+    coordinates, and every colour key's value.
+    """
+    xy = adata.obsm[f"X_{basis}"][:, :2]
+    data = pd.DataFrame(
+        {f"{basis}_1": xy[:, 0], f"{basis}_2": xy[:, 1]}, index=adata.obs_names
+    )
+    for key in colors:
+        data[key] = adata.obs[key].to_numpy()
+    data = data.rename_axis("cell_barcode").reset_index()
+    if len(data) > max_cells:
+        print(
+            f"{basis}_qc_panel: subsampling {len(data):,} cells to {max_cells:,} "
+            f"(seed {seed}) for the data sibling"
+        )
+        data = data.sample(n=max_cells, random_state=seed).reset_index(drop=True)
+    return data
+
+
+def draw_categorical_embedding_panel(ax, xy, values, palette, size=5, basis="umap"):
+    """Manual per-category scatter for a two-category-colored embedding panel.
+
+    sc.pl.embedding has no per-category marker styling, so a panel whose
+    resolved palette is exactly the light/dark two-category palette (e.g.
+    is_clonal, or any categorical colour key with only 2 observed levels)
+    is drawn by hand instead: light_first_order draws TWO_CATEGORY_COLORS[0]
+    first and TWO_CATEGORY_COLORS[1] on top of it, and scatter_edge_kwargs
+    gives the light category a thin mid-gray edge so it stays visible
+    against the white background.
+    """
+    prefix = "PC" if basis == "pca" else basis.upper()
+    for level in light_first_order(palette.keys(), palette):
+        mask = values == level
+        scatter_kwargs = {"linewidths": 0, **scatter_edge_kwargs(palette[level])}
+        ax.scatter(
+            xy[mask, 0], xy[mask, 1], s=size, color=palette[level], label=level,
+            rasterized=True, **scatter_kwargs,
+        )
+    ax.set_xlabel(f"{prefix}1")
+    ax.set_ylabel(f"{prefix}2")
+    ax.legend(frameon=False, markerscale=2, bbox_to_anchor=(1.01, 1), loc="upper left")
+
+
 def faceted_measurement_pca(temp, args):
+    save_plots = getattr(args, "save_plots", True)
     labels = sorted(temp.obs[args.batch_key].astype(str).unique())
-    colors = plt.get_cmap('tab20')(np.linspace(0, 1, max(2, len(labels))))
-    palette = dict(zip(labels, colors))
+    palette = panel_categorical_palette(labels)
     cols = min(5, max(1, len(labels)))
     rows = int(np.ceil(len(labels) / cols))
-    fig, axes = plt.subplots(rows, cols, figsize=(4 * cols, 3.6 * rows), squeeze=False,
+    fig, axes = plt.subplots(rows, cols, figsize=(4.5 * cols, 4.5 * rows), squeeze=False,
                              sharex=True, sharey=True)
     xy = temp.obsm['X_pca'][:, :2]
     values = temp.obs[args.batch_key].astype(str).to_numpy()
     for ax, label in zip(axes.ravel(), labels):
         selected = values == label
-        ax.scatter(xy[:, 0], xy[:, 1], s=.35, c='#cbd5e1', alpha=.12, linewidths=0, rasterized=True)
+        ax.scatter(xy[:, 0], xy[:, 1], s=.35, c="lightgray", alpha=.12, linewidths=0, rasterized=True)
+        facet_kwargs = {"linewidths": 0, **scatter_edge_kwargs(palette[label])}
         ax.scatter(xy[selected, 0], xy[selected, 1], s=.8, color=palette[label], alpha=.6,
-                   linewidths=0, rasterized=True)
-        ax.set_title(f'{label}\nn={selected.sum():,}')
+                   rasterized=True, **facet_kwargs)
+        ax.set_title(f"{label}, n={selected.sum():,}")
         ax.set_xlabel('PC1')
         ax.set_ylabel('PC2')
     for ax in axes.ravel()[len(labels):]:
         ax.axis('off')
     fig.suptitle(f'{args.stage}: global PCA highlighted by measurement set')
-    save(fig, args.outdir / 'pca_by_measurement_set.png')
+    fig.tight_layout()
+    facet_data = (
+        pd.DataFrame({"pc1": xy[:, 0], "pc2": xy[:, 1], args.batch_key: values}, index=temp.obs_names)
+        .rename_axis("cell_barcode")
+        .reset_index()
+    )
+    save_figure(fig, args.outdir, "pca_by_measurement_set", facet_data, save=save_plots)
+    plt.close(fig)
     # Dedicated pooled view in the visual style of the reference QC: every
     # retained high-quality cell is shown and colored by measurement set.
-    fig, ax = plt.subplots(figsize=(12, 8))
+    fig, ax = plt.subplots(figsize=(8, 8))
     order = np.random.default_rng(args.seed).permutation(temp.n_obs)
-    for label in labels:
+    for label in light_first_order(labels, palette):
         selected = order[values[order] == label]
+        pooled_kwargs = {"linewidths": 0, **scatter_edge_kwargs(palette[label])}
         ax.scatter(xy[selected, 0], xy[selected, 1], s=1.2, color=palette[label], alpha=.48,
-                   linewidths=0, rasterized=True, label=f'{label} (n={len(selected):,})')
+                   rasterized=True, label=f'{label} (n={len(selected):,})', **pooled_kwargs)
     ax.set(xlabel='PC1', ylabel='PC2',
-           title=f'{args.stage}: all {temp.n_obs:,} high-quality cells colored by measurement set')
-    ax.legend(title='Measurement set', bbox_to_anchor=(1.01, 1), loc='upper left',
-              markerscale=5, frameon=False, fontsize=8)
-    save(fig, args.outdir / 'pca_measurement_sets_colored.png')
+           title=f"{args.stage}: all n={temp.n_obs:,} high-quality cells colored by measurement set")
+    if len(labels) <= 20:
+        ax.legend(title="Measurement set", bbox_to_anchor=(1.01, 1), loc="upper left", markerscale=5, frameon=False)
+    fig.tight_layout()
+    save_figure(ax.figure, args.outdir, "pca_measurement_sets_colored", facet_data, save=save_plots)
+    plt.close(ax.figure)
 
 
 def run_leiden_sweep(temp, args):
+    save_plots = getattr(args, "save_plots", True)
     result = dict(enabled=args.enable_leiden, requested_resolutions=args.leiden_resolutions,
                   diagnostic_resolution=args.leiden_diagnostic_resolution,
                   n_iterations=args.leiden_n_iterations, implementation='python-igraph community_leiden')
@@ -343,37 +479,63 @@ def run_leiden_sweep(temp, args):
         keys.append(key)
     pd.DataFrame(rows).to_csv(args.outdir / 'leiden_resolution_summary.tsv', sep='\t', index=False)
     temp.obs[[args.batch_key] + keys].to_csv(args.outdir / 'leiden_assignments.tsv.gz', sep='\t')
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
     sweep = pd.DataFrame(rows)
-    axes[0].plot(sweep.resolution, sweep.clusters, 'o-', color='#0284c7')
-    axes[0].set(xlabel='Leiden resolution', ylabel='Number of clusters')
-    axes[1].plot(sweep.resolution, sweep.modularity, 'o-', color='#7c3aed')
-    axes[1].set(xlabel='Leiden resolution', ylabel='Modularity')
-    save(fig, args.outdir / 'leiden_resolution_sweep.png')
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.5))
+    axes[0].plot(sweep.resolution, sweep.clusters, "o-", color=SINGLE_COLOR)
+    axes[0].set(xlabel="Leiden resolution", ylabel="Number of clusters")
+    axes[1].plot(sweep.resolution, sweep.modularity, "o-", color=SINGLE_COLOR)
+    axes[1].set(xlabel="Leiden resolution", ylabel="Modularity")
+    fig.tight_layout()
+    save_figure(fig, args.outdir, "leiden_resolution_sweep", sweep, save=save_plots)
+    plt.close(fig)
     cols = min(4, len(keys))
-    fig, axes = plt.subplots(int(np.ceil(len(keys)/cols)), cols,
-                             figsize=(5*cols, 4*int(np.ceil(len(keys)/cols))), squeeze=False)
+    grid_rows = int(np.ceil(len(keys) / cols))
+    fig, axes = plt.subplots(grid_rows, cols, figsize=(4.5 * cols, 4.5 * grid_rows), squeeze=False)
     for ax, key, resolution in zip(axes.ravel(), keys, args.leiden_resolutions):
-        sc.pl.umap(temp, color=key, ax=ax, show=False, size=4, legend_loc='none',
-                   title=f'Leiden resolution {resolution:g}')
+        sc.pl.umap(temp, color=key, ax=ax, show=False, size=4, legend_loc="none",
+                   title=f"Leiden resolution {resolution:g}")
     for ax in axes.ravel()[len(keys):]:
-        ax.axis('off')
-    fig.suptitle(f'{args.stage}: Leiden resolution sweep')
-    save(fig, args.outdir / 'leiden_sweep_umap.png')
+        ax.axis("off")
+    fig.suptitle(f"{args.stage}: n={temp.n_obs:,} cells; Leiden resolution sweep")
+    fig.tight_layout()
+    sweep_umap_data = build_embedding_data(temp, "umap", keys, seed=args.seed)
+    save_figure(fig, args.outdir, "leiden_sweep_umap", sweep_umap_data, save=save_plots)
+    plt.close(fig)
     diagnostic_index = int(np.argmin(np.abs(np.asarray(args.leiden_resolutions) - args.leiden_diagnostic_resolution)))
     diagnostic_key = keys[diagnostic_index]
     composition = pd.crosstab(temp.obs[diagnostic_key], temp.obs[args.batch_key].astype(str), normalize='index')
-    ax = composition.plot.bar(stacked=True, figsize=(max(9, .5*len(composition)), 5), colormap='tab20')
-    ax.set(xlabel=f'Leiden cluster ({diagnostic_key})', ylabel='Measurement-set fraction', ylim=(0, 1),
-           title=f'{args.stage}: measurement-set composition by Leiden cluster')
-    ax.legend(title=args.batch_key, bbox_to_anchor=(1.01, 1), loc='upper left', fontsize=7)
-    save(ax.figure, args.outdir / 'leiden_measurement_set_composition.png')
+    measurement_sets = list(composition.columns)
+    palette = panel_categorical_palette(measurement_sets)
+    fig, ax = plt.subplots(figsize=(max(6, .5 * len(composition)), 6))
+    composition.plot.bar(stacked=True, ax=ax, color=[palette[s] for s in measurement_sets])
+    ax.set(xlabel=f"Leiden cluster ({diagnostic_key})", ylabel="Measurement-set fraction", ylim=(0, 1),
+           title=f"{args.stage}: measurement-set composition by Leiden cluster")
+    if len(measurement_sets) <= 20:
+        ax.legend(title=args.batch_key, bbox_to_anchor=(1.01, 1), loc="upper left")
+    else:
+        legend = ax.get_legend()
+        if legend is not None:
+            legend.remove()
+    fig.tight_layout()
+    composition_data = composition.reset_index()
+    save_figure(fig, args.outdir, "leiden_measurement_set_composition", composition_data, save=save_plots)
+    plt.close(fig)
     result.update(status='completed', effective_diagnostic_resolution=args.leiden_resolutions[diagnostic_index],
                   diagnostic_key=diagnostic_key, diagnostic_clusters=int(temp.obs[diagnostic_key].nunique()))
     return result
 
 
+def embedding_color_keys(args, obs):
+    """Ordered, de-duplicated obs columns to colour PCA/UMAP panels by."""
+    optional_keys = ('pct_counts_ribo', 'doublet_score', 'rep', 'well', 'diff_day', 'guide_category',
+                      'S_score', 'G2M_score')
+    return list(dict.fromkeys([args.batch_key, 'total_counts', 'n_genes_by_counts', 'pct_counts_mt', 'n_guides_assigned'] +
+                 [k for k in optional_keys if k in obs] +
+                 sorted(k for k in obs if k.startswith('cov_'))))
+
+
 def embedding_plots(raw, obs, args):
+    save_plots = getattr(args, "save_plots", True)
     # Construct an independent temporary object, not a view of delivered counts.
     temp = ad.AnnData(X=sp.csr_matrix(raw.X, dtype=np.float32).copy(), obs=obs.copy(), var=raw.var.copy())
     temp = temp[vector(temp.X.sum(1)) > 0, vector((temp.X > 0).sum(0)) > 0].copy()
@@ -388,18 +550,41 @@ def embedding_plots(raw, obs, args):
     sc.pp.normalize_total(temp, target_sum=None)
     sc.pp.log1p(temp)
     result['cell_cycle'] = score_cell_cycle(temp, args)
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4))
-    axes[0].hist(original_totals, bins=60)
-    axes[0].set(title='Raw RNA counts', xlabel='UMIs per cell', ylabel='Cells')
-    axes[1].hist(vector(temp.X.sum(1)), bins=60)
-    axes[1].set(title='Median-depth normalization + log1p', xlabel='Sum of log-normalized expression', ylabel='Cells')
-    save(fig, args.outdir / 'normalization_check.png')
+    normalized_totals = vector(temp.X.sum(1))
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.5))
+    axes[0].hist(original_totals, bins=60, color=SINGLE_COLOR)
+    axes[0].set(title=f"Raw RNA counts, n={temp.n_obs:,}", xlabel="UMIs per cell", ylabel="Cells")
+    axes[1].hist(normalized_totals, bins=60, color=SINGLE_COLOR)
+    axes[1].set(title="Median-depth normalization, log1p", xlabel="Sum of log-normalized expression", ylabel="Cells")
+    fig.tight_layout()
+    normalization_data = pd.DataFrame(
+        {"raw_total_counts": original_totals, "normalized_total_counts": normalized_totals}
+    )
+    save_figure(fig, args.outdir, "normalization_check", normalization_data, save=save_plots)
+    plt.close(fig)
     if args.hvg_batch_key and args.hvg_batch_key not in temp.obs:
         raise ValueError(f'HVG batch key is unavailable: {args.hvg_batch_key}')
     if temp.n_vars > args.n_top_genes:
         sc.pp.highly_variable_genes(temp, flavor='seurat', n_top_genes=args.n_top_genes,
                                    batch_key=args.hvg_batch_key or None)
         temp.var.to_csv(args.outdir / 'hvg_selection.tsv', sep='\t')
+        hvg = temp.var["highly_variable"].to_numpy()
+        fig, ax = plt.subplots(figsize=(4.5, 4.5))
+        ax.scatter(temp.var["means"][~hvg], temp.var["dispersions_norm"][~hvg], s=4,
+                   color="lightgray", label="Other genes", rasterized=True)
+        ax.scatter(temp.var["means"][hvg], temp.var["dispersions_norm"][hvg], s=4,
+                   color=SINGLE_COLOR, label="Highly variable", rasterized=True)
+        ax.set(xlabel="Mean expression, log1p", ylabel="Normalized dispersion",
+               title=f"{int(hvg.sum())} highly variable genes of {temp.n_vars}")
+        ax.legend(frameon=False, markerscale=3)
+        fig.tight_layout()
+        hvg_data = (
+            temp.var[["means", "dispersions", "dispersions_norm", "highly_variable"]]
+            .rename_axis("gene_id")
+            .reset_index()
+        )
+        save_figure(fig, args.outdir, "highly_variable_genes", hvg_data, save=save_plots)
+        plt.close(fig)
         temp = temp[:, temp.var.highly_variable].copy()
         result['feature_selection'] = 'seurat HVG'
     else:
@@ -420,32 +605,58 @@ def embedding_plots(raw, obs, args):
     sc.pp.pca(temp, n_comps=pcs, svd_solver='arpack', random_state=args.seed)
     faceted_measurement_pca(temp, args)
     vr = temp.uns['pca']['variance_ratio']
-    pd.DataFrame({'PC': np.arange(1, len(vr)+1), 'variance_ratio': vr,
-                  'cumulative_variance': np.cumsum(vr)}).to_csv(args.outdir / 'pca_variance_ratio.tsv', sep='\t', index=False)
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4))
-    axes[0].semilogy(np.arange(1, len(vr)+1), vr, 'o-')
-    axes[0].set(xlabel='PC', ylabel='Variance explained (log scale)')
-    axes[1].plot(np.arange(1, len(vr)+1), np.cumsum(vr), 'o-')
-    axes[1].set(xlabel='PC', ylabel='Cumulative variance explained')
-    save(fig, args.outdir / 'pca_variance_ratio.png')
+    pc = np.arange(1, len(vr) + 1)
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.5))
+    axes[0].plot(pc, vr, "o", color=SINGLE_COLOR)
+    axes[0].set_yscale("log")
+    axes[0].set(xlabel="Principal component", ylabel="Variance ratio", title=f"n={temp.n_obs:,} cells")
+    axes[1].plot(pc, np.cumsum(vr), "o-", color=SINGLE_COLOR)
+    axes[1].set(xlabel="Principal component", ylabel="Cumulative variance ratio")
+    fig.tight_layout()
+    pca_variance_data = pd.DataFrame(
+        {"pc": pc, "variance_ratio": vr, "cumulative_variance_ratio": np.cumsum(vr)}
+    )
+    save_figure(fig, args.outdir, "pca_variance_ratio", pca_variance_data, save=save_plots)
+    plt.close(fig)
     neighbors = min(args.n_neighbors, temp.n_obs-1)
     sc.pp.neighbors(temp, n_neighbors=neighbors, n_pcs=pcs, random_state=args.seed)
     sc.tl.umap(temp, random_state=args.seed)
     result['leiden'] = run_leiden_sweep(temp, args)
-    colors = list(dict.fromkeys([args.batch_key, 'total_counts', 'n_genes_by_counts', 'pct_counts_mt', 'n_guides_assigned'] +
-                 [k for k in ('pct_counts_ribo', 'doublet_score', 'rep', 'well', 'diff_day', 'guide_category', 'S_score', 'G2M_score') if k in temp.obs] +
-                 sorted(k for k in temp.obs if k.startswith('cov_'))))
+    colors = embedding_color_keys(args, temp.obs)
+    cols = 3
+    panel_rows = int(np.ceil(len(colors) / cols))
     for basis in ('pca', 'umap'):
-        fig, axes = plt.subplots(int(np.ceil(len(colors)/3)), 3, figsize=(18, 5*int(np.ceil(len(colors)/3))))
-        for ax, key in zip(np.asarray(axes).ravel(), colors):
-            if not pd.api.types.is_numeric_dtype(temp.obs[key]):
-                temp.obs[key] = temp.obs[key].astype(str).astype('category')
-            sc.pl.embedding(temp, basis=basis, color=key, ax=ax, show=False, size=5,
-                            legend_loc='right margin' if temp.obs[key].nunique() <= 20 else 'none')
-        for ax in np.asarray(axes).ravel()[len(colors):]:
+        fig, axes = plt.subplots(panel_rows, cols, figsize=(4.5 * cols, 4.5 * panel_rows), squeeze=False)
+        for ax, key in zip(axes.ravel(), colors):
+            series = temp.obs[key]
+            if _is_categorical_key(series):
+                temp.obs[key] = series.astype(str).astype('category')
+            palette, legend_loc, note = resolve_embedding_palette(key, temp.obs[key])
+            two_category = palette is not None and set(palette.values()) == set(TWO_CATEGORY_COLORS)
+            if two_category:
+                # sc.pl.embedding has no per-category marker styling, so the
+                # light/dark two-category palette is drawn by hand instead
+                # (light drawn first, with a visible edge, so it is not hidden).
+                xy = temp.obsm[f"X_{basis}"][:, :2]
+                values = temp.obs[key].astype(str).to_numpy()
+                draw_categorical_embedding_panel(ax, xy, values, palette, size=5, basis=basis)
+                ax.set_title(key)
+            else:
+                embedding_kwargs = dict(basis=basis, color=key, ax=ax, show=False, size=5, legend_loc=legend_loc)
+                if not _is_categorical_key(temp.obs[key]):
+                    embedding_kwargs["cmap"] = CMAP_POSITIVE
+                elif palette is not None:
+                    embedding_kwargs["palette"] = palette
+                sc.pl.embedding(temp, **embedding_kwargs)
+            if note:
+                ax.text(0.02, 0.98, note, transform=ax.transAxes, ha="left", va="top", fontsize=MIN_FONTSIZE)
+        for ax in axes.ravel()[len(colors):]:
             ax.axis('off')
-        fig.suptitle(f'{args.stage}: {temp.n_obs:,} cells; {pcs} PCs; {neighbors} neighbors; no batch correction')
-        save(fig, args.outdir / f'{basis}_qc_panel.png')
+        fig.suptitle(f"{args.stage}: n={temp.n_obs:,} cells; {pcs} PCs; {neighbors} neighbors; no batch correction")
+        fig.tight_layout()
+        panel_data = build_embedding_data(temp, basis, colors, seed=args.seed)
+        save_figure(fig, args.outdir, f"{basis}_qc_panel", panel_data, save=save_plots)
+        plt.close(fig)
     result.update(status='completed', effective_pcs=pcs, effective_neighbors=neighbors, pca_features=temp.n_vars,
                   omitted_covariates=[k for k in ('pct_counts_ribo', 'S_score', 'G2M_score') if k not in temp.obs])
     return result
@@ -478,7 +689,12 @@ def main():
     p.add_argument('--leiden-resolutions', default='0.0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1.0,1.1,1.2')
     p.add_argument('--leiden-diagnostic-resolution', type=float, default=0.5)
     p.add_argument('--leiden-n-iterations', type=int, default=2)
+    p.add_argument(
+        "--no-save-plots", dest="save_plots", action="store_false", default=True,
+        help="Skip writing QC plot png/pdf/data files (plots are saved by default)",
+    )
     args = p.parse_args()
+    set_style()
     try:
         args.leiden_resolutions = [float(value) for value in args.leiden_resolutions.split(',') if value.strip()]
     except ValueError as error:
@@ -530,9 +746,7 @@ def main():
         raise ValueError('No genes remain after fractional gene-support QC')
     from concat_preprocessed_rna import recompute_gene_metrics
     recompute_gene_metrics(filtered.mod['gene'])
-    fig, ax = plt.subplots(figsize=(10, 7))
-    ax.axis('off')
-    flow = [f'{args.stage}: {mdata.n_obs:,} qualified raw-count cells',
+    labels = [f'{args.stage}: {mdata.n_obs:,} qualified raw-count cells',
             f'MT ≤ {args.pct_mito:g}% → {filtered.n_obs:,} cells',
             f'Temporary median-depth normalization → log1p → PCA → UMAP\n{summary["status"]}; no normalized matrix saved',
             (f'Raw counts: global support ≥ {required:,} cells'
@@ -540,13 +754,7 @@ def main():
                 f' and RNA detection ≥ {100 * args.target_gene_min_detected_fraction:g}%'
                 f' ({int(rescued.sum()):,} rescued genes)' if args.target_gene_rescue else '')
              + f'\n{gene.n_vars:,} → {filtered.mod["gene"].n_vars:,} genes')]
-    for index, label in enumerate(flow):
-        y = 0.9 - index * 0.24
-        ax.text(.5, y, label, ha='center', va='center', fontsize=11,
-                bbox=dict(boxstyle='round,pad=.6', facecolor='#f0f9ff', edgecolor='#0284c7'))
-        if index:
-            ax.annotate('', xy=(.5, y+.075), xytext=(.5, y+.16), arrowprops=dict(arrowstyle='->'))
-    save(fig, args.outdir / 'postconcat_qc_flow.png')
+    plot_postconcat_qc_flow(labels, args.outdir / 'postconcat_qc_flow.png')
     filtered.update()
     filtered.write_h5mu(args.output)
     (args.outdir / 'embedding_qc_metrics.json').write_text(json.dumps(summary, indent=2)+'\n')
