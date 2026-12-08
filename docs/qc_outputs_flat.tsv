@@ -84,7 +84,7 @@ guide_mapping_qc.overlap_to_guide_fraction	guide_mapping_qc	overlap_to_guide_fra
 guide_mapping_qc.status	guide_mapping_qc	status	PASS or FAIL under the configured recovery thresholds.		one row per measurement set	additional_qc/guide_mapping_qc/guide_mapping_qc.tsv
 guide_mapping_qc.reason	guide_mapping_qc	reason	Threshold failures for this measurement set.		one row per measurement set	additional_qc/guide_mapping_qc/guide_mapping_qc.tsv
 hto_post_clone_filter.measurement_set	hto_post_clone_filter	measurement_set	Measurement set on which HTO support was recalculated.		one row per filter step and measurement set	additional_qc/hto_filter/hto_filter_flow.tsv
-hto_post_clone_filter.step_order	hto_post_clone_filter	step_order	Sequential post-clone HTO filter step.		one row per filter step and measurement set	additional_qc/hto_filter/hto_filter_flow.tsv
+hto_post_clone_filter.step_order	hto_post_clone_filter	step_order	Sequential HTO filter step after assignment QC and before optional clone removal.		one row per filter step and measurement set	additional_qc/hto_filter/hto_filter_flow.tsv
 hto_post_clone_filter.filter_label	hto_post_clone_filter	filter_label	HTO support or singlet filter name.		one row per filter step and measurement set	additional_qc/hto_filter/hto_filter_flow.tsv
 hto_post_clone_filter.threshold	hto_post_clone_filter	threshold	Configured HTO retention rule.		one row per filter step and measurement set	additional_qc/hto_filter/hto_filter_flow.tsv
 hto_post_clone_filter.cells_before	hto_post_clone_filter	cells_before	Cells entering this HTO filter step.	cells	one row per filter step and measurement set	additional_qc/hto_filter/hto_filter_flow.tsv
