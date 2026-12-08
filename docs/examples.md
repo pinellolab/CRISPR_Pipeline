@@ -40,7 +40,10 @@ also contains these files. In a clone, the shared helper is
 Each ZIP includes `prepare_samplesheet.py`. Run it against the supplied
 samplesheet with the local directories containing the reads and allowlist.
 The script resolves the included metadata and SeqSpecs inside the example
-directory, verifies that every input exists, and writes a new samplesheet.
+directory and checks that each nonempty file path resolves to a file.
+It does not download inputs or verify their contents or checksums. Keep the
+relative subdirectories shown in the template under the two supplied roots.
+Choose a new output filename. The helper refuses to overwrite existing files.
 
 ```bash
 python3 /path/to/example/prepare_samplesheet.py /path/to/example/samplesheet.csv \

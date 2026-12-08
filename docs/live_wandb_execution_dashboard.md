@@ -42,7 +42,7 @@ a completed interactive dashboard, see the [result gallery](output-gallery.md).
 
 ## Start the execution dashboard
 
-CRISPR Pipeline v1.1.0 loads the bundled `nf-crispr-dashboard@0.1.2` observer
+Both `main` and `v1.1.0` load the bundled `nf-crispr-dashboard@0.1.2` observer
 from its default config. Install it once into the launcher's writable
 `NXF_PLUGINS_DIR` and run with Nextflow 26.04.6 and `NXF_SYNTAX_PARSER=v1`.
 See the [plugin setup](plugin-installation.md) for Slurm and local renderer
@@ -58,6 +58,17 @@ to write the HTML locally. The separate `bin/run_with_wandb.sh` wrapper is
 available for custom deployments that omit the bundled observer. It uses
 `WANDB_ENABLED` to control upload and reads `WB_IGVF` for authentication.
 Both routes keep the local execution report available.
+
+## Optional local server
+
+In your site config, set `params.DASHBOARD_PLUGIN.server.enabled = true` to
+serve the dashboard at `http://127.0.0.1:8787/` on the launcher while
+Nextflow runs. For a remote launcher, use SSH port forwarding to that host.
+A starting renderer can return HTTP 503 until the first report is ready.
+If you set `CRISPR_DASHBOARD_TOKEN`, the username is `dashboard` and the
+password is the token, including on loopback. See the
+[plugin README](https://github.com/pinellolab/CRISPR_Pipeline/blob/main/plugins/nf-crispr-dashboard/README.md)
+for binding and authentication details.
 
 ## W&B wrapper defaults
 
@@ -75,7 +86,7 @@ Runs launched with `bin/run_with_wandb.sh` use these defaults:
 - W&B remains fail-open: upload errors cannot change the Nextflow exit status
   or scientific outputs, and the same advanced HTML remains available locally.
 
-Live refreshes share a cumulative upload budget (`WANDB_MAX_BYTES`, 400 MB by
+Live refreshes share a cumulative upload budget (`WANDB_MAX_BYTES`, 2 GB by
 default). The completed dashboard does not consume that live budget and is
 always attempted using its own per-file allowance
 (`WANDB_MAX_FINAL_HTML_BYTES`, 100 MB by default). If live refreshes exhaust

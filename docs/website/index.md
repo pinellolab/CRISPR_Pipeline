@@ -40,7 +40,8 @@ for assignment and inference are experimental and independent.
 
 ## Project and support
 
-[Source and changelog](https://github.com/pinellolab/CRISPR_Pipeline) ·
+[Source](https://github.com/pinellolab/CRISPR_Pipeline) ·
+[Changelog](https://github.com/pinellolab/CRISPR_Pipeline/blob/main/CHANGELOG.md) ·
 [Report an issue](https://github.com/pinellolab/CRISPR_Pipeline/issues) ·
 [Tool and method citations](https://github.com/pinellolab/CRISPR_Pipeline/blob/main/CITATIONS.md)
 

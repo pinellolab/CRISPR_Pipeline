@@ -1,10 +1,18 @@
 # Guide and HTO metadata
 
+Use **tab-separated files with a header** for both metadata tables. The
+samplesheet itself can be CSV or TSV. A CSV metadata file can pass the
+preliminary check and still fail later because the table readers use tabs.
+
 The guide metadata connects each captured guide sequence to a stable identifier, targeting status, and (for cis/local analysis) its intended genomic element. The [repository example](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/guide_metadata.tsv) is a TSV with these columns:
 
 ```text
 guide_id  spacer  targeting  type  guide_chr  guide_start  guide_end  strand  pam  intended_target_name  intended_target_chr  intended_target_start  intended_target_end
 ```
+
+The reference builder reads `guide_id` and `spacer`. MuData assembly also
+reads `targeting` and can fill missing `type` labels from it. The HTO table uses
+`hash_id` and `sequence`. Column names are case-sensitive.
 
 `guide_id` must be unique. `spacer` must match the sequence the mapping step can see, not merely a design-sheet alias. `targeting` should be a real boolean and `type` should distinguish targeting from non-targeting/control guides. Preserve controls: they are needed for some guide-calling checks, low-MOI contrasts, and non-targeting calibration. For a targeting guide, provide consistent `intended_target_name` and element coordinates so guides for the same element aggregate correctly. A guide's genomic coordinates and its intended element coordinates are **different concepts**; do not fill one with the other. For controls, avoid invented genomic positions.
 
