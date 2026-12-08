@@ -54,7 +54,7 @@ observer from overwriting the completed dashboard. A run that stopped at
 packaging because the original input was a TSV can use this entry once the
 required files are present, including `pipeline_info/original_samplesheet.tsv`.
 
-The final inference artifacts are written once, under `pipeline_outputs/`. The dashboard directory contains visualization files and supporting assets; it does not include duplicate copies of the final MuData or local/global result tables. See the [real result gallery](output-gallery.md) for annotated plots and a completed dashboard package.
+The default inference workflow publishes its merged results under `pipeline_outputs/`. For the checkpoint and experimental Python paths, see [where to find the files](mudata_schema.md#find-the-file). The dashboard directory contains visualization files and supporting assets; it does not include duplicate copies of the final MuData or local/global result tables. See the [real result gallery](output-gallery.md) for annotated plots and a completed dashboard package.
 
 See the [MuData field reference](mudata_schema.md) for the internal schema of
 `inference_mudata.h5mu` and descriptions of its modalities, matrices,

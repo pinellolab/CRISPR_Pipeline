@@ -212,7 +212,11 @@ Outputs, published under `${outdir}/inference/`:
 - `pysceptre_inference/cells_per_target.tsv` — one row per target: `intended_target_name`, `n_guides`, `n_cells_target`, `status` (`not_testable_gene_filtered` only when none of the target's genes is in the gene matrix).
 - `pysceptre_inference/calibration_matched.tsv`, `calibration_summary.tsv`, `inference_summary.tsv` and `plots/`.
 
-`test_status` is one of `not_testable_gene_filtered`, `below_min_cells`, `failed_pairwise_qc`, `significant` or `not_significant`. `inference_mudata.h5mu` carries the same tables as `uns['per_element_results']`, `uns['per_guide_results']` and the annotated `uns['local_analysis_per_element_results']` / `uns['local_analysis_per_guide_results']`, with `uns['inference_method'] = 'pysceptre'`.
+`test_status` is one of `not_testable_gene_filtered`, `below_min_cells`, `failed_pairwise_qc`, `significant` or `not_significant`.
+
+The Python process passes `inference_mudata.h5mu` to downstream tasks in the Nextflow work directory. It publishes the two compressed result tables and the `pysceptre_inference/` directory under `inference/`. The H5MU stays in the work directory and may disappear when that directory is cleaned.
+
+In the H5MU, `uns['per_element_results']` and `uns['per_guide_results']` correspond to the compressed tables. Their annotated copies are `uns['local_analysis_per_element_results']` and `uns['local_analysis_per_guide_results']`. The file records `uns['inference_method'] = 'pysceptre'`.
 
 ## Choosing inference covariates
 

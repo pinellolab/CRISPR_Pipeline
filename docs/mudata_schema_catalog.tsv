@@ -12,7 +12,7 @@ Structure	MuData.varm	guide	boolean membership matrix	Always	MuData-generated ma
 Structure	MuData.varm	hashing	boolean membership matrix	Hashing only	MuData-generated mapping from global variables to hashtag features.	MuData
 Matrices	gene.X	RNA counts	sparse integer matrix	Always	Filtered cell-by-gene UMI count matrix; values remain counts rather than normalized expression.	RNA mapping and preprocessing
 Matrices	guide.X	Guide counts	sparse integer matrix	Always	Raw cell-by-guide UMI count matrix before binary guide assignment.	Guide mapping
-Matrices	guide.layers	guide_assignment	sparse binary matrix	After guide assignment	Final cell-by-guide assignment used by inference and QC; nonzero means that guide is assigned to the cell.	add_guide_assignment.py or CLEANSER integration
+Matrices	guide.layers	guide_assignment	sparse binary matrix	After guide assignment	Final cell-by-guide assignment used by inference and QC; nonzero means that guide is assigned to the cell.	R SCEPTRE, CLEANSER or assign_grnas_pysceptre.py
 Matrices	guide.layers	guide_assignment_posteriors	sparse/dense float matrix	CLEANSER when emitted	Per-cell, per-guide assignment posterior/probability retained separately from the binary assignment.	CLEANSER integration
 Matrices	hashing.X	Hash counts	sparse integer matrix	Hashing only	Cell-by-hashtag UMI count matrix carried through hashing demultiplexing.	Hash mapping/demultiplexing
 Cell fields	MuData.obs	batch	categorical	When common to all modalities	Shared batch label promoted from modality observation tables.	create_mdata.py
@@ -24,10 +24,10 @@ Cell fields	gene.obs	num_expressed_genes	integer	Always	Number of genes with at 
 Cell fields	gene.obs	total_gene_umis	integer	Always	Total RNA UMI count for the cell; renamed from total_counts.	Scanpy QC/create_mdata.py
 Cell fields	gene.obs	log1p_n_genes_by_counts	float	Always	Natural log of one plus the number of detected genes.	Scanpy QC
 Cell fields	gene.obs	log1p_total_counts	float	Always	Natural log of one plus total RNA counts.	Scanpy QC
-Cell fields	gene.obs	pct_counts_in_top_50_genes	float percent	Always	Percent of cell RNA counts contributed by its 50 most abundant genes.	Scanpy QC
-Cell fields	gene.obs	pct_counts_in_top_100_genes	float percent	Always	Percent of cell RNA counts contributed by its 100 most abundant genes.	Scanpy QC
-Cell fields	gene.obs	pct_counts_in_top_200_genes	float percent	Always	Percent of cell RNA counts contributed by its 200 most abundant genes.	Scanpy QC
-Cell fields	gene.obs	pct_counts_in_top_500_genes	float percent	Always	Percent of cell RNA counts contributed by its 500 most abundant genes.	Scanpy QC
+Cell fields	gene.obs	pct_counts_in_top_50_genes	float percent	At least 50 input features at RNA QC	Percent of cell RNA counts contributed by its 50 most abundant genes.	Scanpy QC
+Cell fields	gene.obs	pct_counts_in_top_100_genes	float percent	At least 100 input features at RNA QC	Percent of cell RNA counts contributed by its 100 most abundant genes.	Scanpy QC
+Cell fields	gene.obs	pct_counts_in_top_200_genes	float percent	At least 200 input features at RNA QC	Percent of cell RNA counts contributed by its 200 most abundant genes.	Scanpy QC
+Cell fields	gene.obs	pct_counts_in_top_500_genes	float percent	At least 500 input features at RNA QC	Percent of cell RNA counts contributed by its 500 most abundant genes.	Scanpy QC
 Cell fields	gene.obs	total_counts_mt	integer	Always	Total RNA UMIs assigned to mitochondrial genes.	Scanpy QC
 Cell fields	gene.obs	log1p_total_counts_mt	float	Always	Natural log of one plus mitochondrial RNA UMIs.	Scanpy QC
 Cell fields	gene.obs	percent_mito	float percent	Always	Percent of RNA counts from mitochondrial genes; renamed from pct_counts_mt.	preprocess_adata.py/create_mdata.py
@@ -42,7 +42,7 @@ Cell fields	guide.obs	concat_batch	categorical	After concatenation	Measurement-s
 Cell fields	guide.obs	batch_number	integer	Hashing workflows	One-based guide batch encoding added when hashing data are present.	create_mdata.py
 Cell fields	guide.obs	num_expressed_guides	integer	Always	Number of guides with at least one raw guide UMI in the cell; this is not the number of assigned guides.	create_mdata.py
 Cell fields	guide.obs	total_guide_umis	integer	Always	Sum of raw guide UMIs in the cell; this is not derived from guide_assignment.	create_mdata.py
-Cell fields	MuData.obs and modality obs	assigned_guides_before_qc	integer	After guide assignment	Number of nonzero calls in guide.layers['guide_assignment'] before applying GUIDE_ASSIGNMENT_max_guides_per_cell.	filter_guide_assignment_qc.py
+Cell fields	MuData.obs and modality obs	assigned_guides_before_qc	integer	After guide assignment	Nonzero assignment calls before the minimum and maximum guide-count checks.	filter_guide_assignment_qc.py
 Cell fields	guide.obs	n_guides_assigned	integer	GUIDE_ASSIGNMENT_method = 'pysceptre'	Number of guides pysceptre's mixture model assigned to the cell (nonzero entries of guide.layers['guide_assignment']).	assign_grnas_pysceptre.py
 Cell fields	MuData.obs and modality obs	clone_status	categorical	After clone detection (ENABLE_CLONE_REMOVAL)	Clone call for the cell: non_clonal, clonal_retained, clonal_removed, ambiguous_retained or ambiguous_removed. Written for every kept cell, including under CLONE_REMOVAL_action = 'mark_only'.	remove_clonal_cells.py
 Cell fields	MuData.obs and modality obs	is_clonal	boolean	After clone detection (ENABLE_CLONE_REMOVAL)	True when the cell's clone_size is at least CLONE_REMOVAL_min_clone_size.	remove_clonal_cells.py
@@ -53,14 +53,14 @@ Cell fields	hashing.obs	hto_type	string/categorical	Hashing after demultiplexing
 Cell fields	hashing.obs	hto_type_split	string/categorical	Hashing after demultiplexing	Normalized HTO class; multi-HTO labels are collapsed to multiplets and negatives remain negative.	demultiplex_filter.py
 Cell fields	hashing.obs	gmm_demux_confidence	float	Hashing after demultiplexing	GMM-Demux confidence for the selected deterministic fit. This is retained for QC but is not itself used as a cell filter.	demultiplex_filter.py
 Unstructured metadata	hashing.uns	gmm_demux_qc_json_by_input	JSON string	Hashing after concatenation	Per-measurement-set audit of attempted seeds, rejected HTO fits, rejection reasons, and selected seed.	demultiplex_filter.py; hashing_concat.py
-Cell fields	hashing.obs	hto_positive_cells_post_clone	integer	Hashing after clone filtering	Number of positive singlet cells supporting this cell's HTO within its measurement set, recalculated after guide and clone filtering.	filter_hto_post_clone.py
-Cell fields	hashing.obs	hto_called_post_clone	boolean	Hashing after clone filtering	True when the cell is a positive singlet for an HTO meeting HTO_min_positive_cells in its measurement set.	filter_hto_post_clone.py
+Cell fields	hashing.obs	hto_positive_cells_post_clone	integer	Hashing after assignment QC, before clone removal	Positive singlets for this HTO in its measurement set when the hashing filter runs. The field name reflects an earlier processing order.	filter_hto_post_clone.py
+Cell fields	hashing.obs	hto_called_post_clone	boolean	Hashing after assignment QC, before clone removal	True when the cell is a positive singlet for an HTO meeting HTO_min_positive_cells in its measurement set.	filter_hto_post_clone.py
 Gene fields	gene.var_names	gene_id	string index	Always	Version-stripped Ensembl gene identifier used as the canonical gene feature key.	RNA reference/preprocess_adata.py
 Gene fields	gene.var	symbol	string	Always	Human-readable gene symbol derived from the RNA reference.	preprocess_adata.py
 Gene fields	gene.var	mt	boolean	Always	True when the gene symbol begins with MT-.	preprocess_adata.py
 Gene fields	gene.var	ribo	boolean	Always	True for ribosomal gene-symbol prefixes used by pipeline QC.	preprocess_adata.py
 Gene fields	gene.var	n_cells_by_counts	integer	Always	Number of retained cells with a nonzero count for the gene.	Scanpy QC
-Gene fields	gene.var	n_cells	integer	After gene filtering	Number of retained cells supporting the gene; used by the fractional minimum-cell filter.	preprocessing/aggregation
+Gene fields	gene.var	n_cells	integer	When present in input or earlier outputs	Legacy support count. Current RNA QC records n_cells_by_counts.	preprocessing/aggregation
 Gene fields	gene.var	mean_counts	float	Always	Mean raw RNA UMI count across retained cells.	Scanpy QC
 Gene fields	gene.var	log1p_mean_counts	float	Always	Natural log of one plus mean_counts.	Scanpy QC
 Gene fields	gene.var	pct_dropout_by_counts	float percent	Always	Percent of retained cells with zero counts for the gene.	Scanpy QC
@@ -69,6 +69,11 @@ Gene fields	gene.var	log1p_total_counts	float	Always	Natural log of one plus the
 Gene fields	gene.var	gene_chr	string/categorical	After GTF annotation	Chromosome/contig of the gene from the configured GTF.	create_mdata.py
 Gene fields	gene.var	gene_start	integer/float nullable	After GTF annotation	Gene start coordinate from the configured GTF.	create_mdata.py
 Gene fields	gene.var	gene_end	integer/float nullable	After GTF annotation	Gene end coordinate from the configured GTF.	create_mdata.py
+Gene fields	gene.var	detected_cells	integer	After pooled embedding QC	Cells with a nonzero count at this QC stage.	postconcat_embedding_qc.py
+Gene fields	gene.var	detected_fraction	float	After pooled embedding QC	Fraction of cells with a nonzero count at this QC stage.	postconcat_embedding_qc.py
+Gene fields	gene.var	canonical_intended_target	boolean	After pooled embedding QC	Whether the feature matched a canonical target during the rescue check. False when rescue is disabled.	postconcat_embedding_qc.py
+Gene fields	gene.var	assigned_target_positive_cells	integer	After pooled embedding QC	Assigned cells counted during the rescue check. Zero when rescue is disabled.	postconcat_embedding_qc.py
+Gene fields	gene.var	keep_reason	string	After pooled embedding QC	Reason for retention, global_prevalence or target_aware_rescue.	postconcat_embedding_qc.py
 Guide fields	guide.var_names	guide_id	string index	Always	Canonical unique guide identifier; also retained as guide.var['guide_id'].	create_mdata.py
 Guide fields	guide.var	guide_id	string	Always	Canonical guide identifier used to join metadata, assignments, and per-guide results.	Guide metadata/create_mdata.py
 Guide fields	guide.var	spacer	DNA string	Always	Captured guide spacer sequence used to construct and validate the guide reference.	Guide metadata
@@ -145,27 +150,50 @@ Hashing fields	hashing.var	sequence	DNA string	Hashing when retained by mapping	
 Hashing fields	hashing.var	Additional columns	input dependent	Optional; input dependent	Hashing metadata columns carried by the mapped AnnData; the pipeline does not impose a richer normalized hashing-var schema.	Hash mapping passthrough
 Unstructured	guide.uns	capture_method	one-element string array	Always	Guide capture design, for example crop-seq or direct-capture.	create_mdata.py
 Unstructured	guide.uns	moi	one-element string array	Always	Recorded or inferred multiplicity-of-infection class: high or low.	create_mdata.py
-Unstructured	MuData.uns	pairs_to_test	DataFrame	Inference preparation only	Requested guide-gene pairs with guide_id and gene_id; used by SCEPTRE and native PerTurbo local/cis inference.	prepare_inference.py
-Unstructured	MuData.uns	guide_assignment_cell_filter	dictionary	After guide-assignment QC	Threshold and aggregate before/after cell counts for the maximum-assigned-guide filter.	filter_guide_assignment_qc.py
+Unstructured	MuData.uns	pairs_to_test	DataFrame	From inference preparation onward when retained	Requested pairs with guide_id and gene_id. This table can remain in the final file.	prepare_inference.py
+Unstructured	MuData.uns	guide_assignment_cell_filter	dictionary	After guide-assignment QC	Minimum and maximum guide-count settings and aggregate cell counts before and after QC.	filter_guide_assignment_qc.py
 Unstructured	MuData.uns	pysceptre_assignment	dictionary	GUIDE_ASSIGNMENT_method = 'pysceptre'	pysceptre guide-assignment settings: pysceptre_version, probability_threshold, n_nonzero_cells_cutoff, backup_threshold, categorical_covariates, design (column names) and n_jobs.	assign_grnas_pysceptre.py
 Unstructured	MuData.uns	inference_method	string	INFERENCE_method = 'pysceptre'	Inference method that wrote the result tables in this MuData; 'pysceptre' for the pysceptre branch.	inference_pysceptre.py
-Unstructured	MuData.uns	hto_post_clone_filter	dictionary	Hashing after clone filtering	Post-clone HTO support threshold, singlet policy, and aggregate before/after cell counts.	filter_hto_post_clone.py
+Unstructured	MuData.uns	hto_post_clone_filter	dictionary	Hashing after assignment QC, before clone removal	HTO threshold, singlet policy and counts. The legacy key is retained for compatibility. Earlier builds incorrectly recorded this step as following clone removal.	filter_hto_post_clone.py
 Cell fields	gene.obs	cov_*	numeric or categorical	When supplied in samplesheet	Measurement-set-level custom annotations copied to RNA cells and available as PCA/UMAP colors; optional for inference.	parse_covariate.py
 Cell fields	gene.obs	external_*	finite numeric	Checkpoint continuation with covariates	Per-cell custom covariate keyed by the exact retained cell ID; passed to both inference methods after validation.	prepare_external_mudata.py
 Cell fields	MuData.obs	external_*	finite numeric	Checkpoint continuation with covariates	Top-level copy of validated per-cell external covariate for shared inference.	prepare_external_mudata.py
+Cell fields	gene.obs	log_total_gene_umis	float	When materialized for inference	Natural log of total_gene_umis.	inference_covariates.py
+Cell fields	gene.obs	log_total_guide_umis	float	When materialized for inference	Natural log of total_guide_umis with a lower bound of one before logging.	inference_covariates.py
+Cell fields	gene.obs	log_num_expressed_genes	float	When materialized for inference	Natural log of num_expressed_genes.	inference_covariates.py
+Cell fields	gene.obs	total_guide_umis	integer	When materialized for inference	Copy of the raw count total from guide.obs for the selected design.	inference_covariates.py
+Cell fields	gene.obs	assigned_guide_count	integer	When materialized for inference	Number of positive assignment calls used as a covariate.	inference_covariates.py
+Cell fields	gene.obs	percent_ribo	float	When materialized for inference	Selected ribosomal percentage derived from pct_counts_ribo or an accepted alias.	inference_covariates.py
+Cell fields	MuData.obs	total_guide_umis	numeric	When retained in the inference design	Guide count total.	inference_covariates.py
+Cell fields	MuData.obs	total_gene_umis	numeric	When retained in the inference design	RNA count total.	inference_covariates.py
+Cell fields	MuData.obs	num_expressed_genes	numeric	When retained in the inference design	Detected gene count.	inference_covariates.py
+Cell fields	MuData.obs	assigned_guide_count	numeric	When retained in the inference design	Number of positive assignment calls.	inference_covariates.py
+Cell fields	MuData.obs	percent_mito	numeric	When retained in the inference design	Mitochondrial percentage.	inference_covariates.py
+Cell fields	MuData.obs	percent_ribo	numeric	When retained in the inference design	Ribosomal percentage.	inference_covariates.py
+Cell fields	MuData.obs	cov_*	numeric	When retained in the inference design	Selected numeric or indicator columns from samplesheet covariates.	inference_covariates.py
 Unstructured	MuData.uns	external_covariates	list of strings	Checkpoint continuation	Names of validated external_* covariates included in the continued MuData.	prepare_external_mudata.py
 Unstructured	MuData.uns	preinference_parent_sha256	SHA-256 string	Checkpoint continuation	Hash of the immutable parent checkpoint MuData used for this continuation.	prepare_external_mudata.py
-Unstructured	MuData.uns	inference_continuous_covariates	list of strings	Configured default inference	Continuous covariate columns passed to PerTurbo after shared design validation.	inference_covariates.py
-Unstructured	MuData.uns	inference_batch_covariate	string	Configured default inference	Batch factor passed to PerTurbo; empty when disabled.	inference_covariates.py
-Unstructured	MuData.uns	inference_covariate_config	list of strings	Configured default inference	Resolved INFERENCE_COV_* options used to build the shared SCEPTRE/PerTurbo design.	inference_covariates.py
-Unstructured	MuData.uns	local_analysis_per_guide_results	DataFrame	Current final default inference	Merged local/cis guide-gene results and annotations.	merge_local_global_results.py
-Unstructured	MuData.uns	local_analysis_per_element_results	DataFrame	Current final default inference	Merged local/cis target-element-gene results aggregated across guides.	merge_local_global_results.py
+Unstructured	MuData.uns	inference_continuous_covariates	list of strings	Configured inference, including Python	Names of retained continuous design columns, including log-transformed counts.	inference_covariates.py
+Unstructured	MuData.uns	inference_batch_covariate	string	Configured inference, including Python	Batch column name, or an empty string if disabled, unavailable or constant.	inference_covariates.py
+Unstructured	MuData.uns	inference_covariate_config	list of strings	Configured inference, including Python	Requested settings as key=value strings. The retained design can omit constant terms.	inference_covariates.py
+Unstructured	MuData.uns	local_analysis_per_guide_results	DataFrame	Default and Python inference	Annotated local per-guide results. Python uses unprefixed metric names.	merge_local_global_results.py or inference_pysceptre.py
+Unstructured	MuData.uns	local_analysis_per_element_results	DataFrame	Default and Python inference	Annotated local per-element results. Python uses unprefixed metric names.	merge_local_global_results.py or inference_pysceptre.py
 Unstructured	MuData.uns	global_analysis_per_guide_results	DataFrame	Current final default inference	Global/trans all-by-all PerTurbo guide-gene results and annotations.	merge_local_global_results.py
 Unstructured	MuData.uns	global_analysis_per_element_results	DataFrame	Current final default inference	Global/trans all-by-all PerTurbo element-gene results aggregated across guides.	merge_local_global_results.py
 Unstructured	MuData.uns	cis_per_guide_results	DataFrame	Legacy output alias	Older name for local per-guide results; read for backward compatibility.	legacy pipeline
 Unstructured	MuData.uns	cis_per_element_results	DataFrame	Legacy output alias	Older name for local per-element results; read for backward compatibility.	legacy pipeline
 Unstructured	MuData.uns	trans_per_guide_results	DataFrame	Legacy output alias	Older name for global per-guide results; read for backward compatibility.	legacy pipeline
 Unstructured	MuData.uns	trans_per_element_results	DataFrame	Legacy output alias	Older name for global per-element results; read for backward compatibility.	legacy pipeline
+Unstructured	MuData.uns	assigned_guide_filter_applied	boolean	After assignment concatenation	Whether the assigned-guide requirement was enabled.	mudata_concat.py
+Unstructured	MuData.uns	assigned_guide_filter_source	string	After assignment concatenation	Matrix used to count assignments.	mudata_concat.py
+Unstructured	MuData.uns	n_cells_before_assigned_guide_filter	integer	After assignment concatenation	Cells entering this filter.	mudata_concat.py
+Unstructured	MuData.uns	n_cells_after_assigned_guide_filter	integer	After assignment concatenation	Cells leaving this filter.	mudata_concat.py
+Unstructured	MuData.uns	n_cells_with_assigned_guide	integer	After assignment concatenation	Input cells with at least one assignment.	mudata_concat.py
+Unstructured	MuData.uns	n_cells_without_assigned_guide	integer	After assignment concatenation	Input cells with no assignments.	mudata_concat.py
+Unstructured	MuData.uns	frac_cells_with_assigned_guide	float	After assignment concatenation	Fraction of input cells with at least one assignment.	mudata_concat.py
+Unstructured	MuData.uns	clone_removal	dictionary	After clone detection	Action, settings and aggregate cell counts from this stage.	remove_clonal_cells.py
+Unstructured	MuData.uns	per_guide_results	DataFrame	Single-method outputs including Python	Unannotated per-guide results. The default merger removes this key.	inference_pysceptre.py and single-method writers
+Unstructured	MuData.uns	per_element_results	DataFrame	Single-method outputs including Python	Unannotated per-element results. The default merger removes this key.	inference_pysceptre.py and single-method writers
 Result columns	per-guide results	gene_id	string	All per-guide tables	Canonical tested-gene identifier.	analysis_output_formatting.py
 Result columns	per-guide results	guide_id	string	All per-guide tables	Canonical tested-guide identifier.	analysis_output_formatting.py
 Result columns	per-element results	intended_target_name	string	All per-element tables	Canonical element/group identifier used to aggregate guides.	analysis_output_formatting.py
@@ -206,3 +234,15 @@ Result columns	per-element annotations	genomic_element_end	integer nullable	Curr
 Result columns	per-element annotations	genomic_element_name	string	Current annotated element tables	Human-readable/catalog element name.	build_catalog_per_element_output.py
 Result columns	per-element annotations	guide_ids	delimited string	Current annotated element tables	Guide identifiers aggregated into the element.	analysis_output_formatting.py
 Result columns	per-element annotations	num_guides	integer	Current annotated element tables	Number of guides represented by the element.	analysis_output_formatting.py
+Result columns	per-element results	gene_id	string	All per-element tables	Tested gene identifier.	analysis_output_formatting.py
+Result columns	Python result metrics	fold_change	float	Python local results	Estimated fold change.	inference_pysceptre.py
+Result columns	Python result metrics	se_fold_change	float	Python local results	Standard error of the fold change.	inference_pysceptre.py
+Result columns	Python result metrics	log2_fc	float	Python local results	Base-two logarithm of the fold change.	inference_pysceptre.py
+Result columns	Python result metrics	p_value	float	Python local results	Raw p-value.	inference_pysceptre.py
+Result columns	Python result metrics	q_value	float	Python local results	Adjusted p-value.	inference_pysceptre.py
+Result columns	Python result metrics	n_nonzero_trt	nullable numeric	Python local results	Nonzero observations in the assigned group.	inference_pysceptre.py
+Result columns	Python result metrics	n_nonzero_cntrl	nullable numeric	Python local results	Nonzero observations in the comparison group.	inference_pysceptre.py
+Result columns	Python result metrics	n_cells_target	integer	Python local results	Assigned cells for this element or guide.	inference_pysceptre.py
+Result columns	Python result metrics	pass_qc	boolean	Python local results	Whether the pair passed QC.	inference_pysceptre.py
+Result columns	Python result metrics	test_status	string	Python local results	Outcome or reason the pair was skipped.	inference_pysceptre.py
+Result columns	Python result metrics	negLog10p	float	Annotated Python tables	Negative base-ten logarithm of the clipped p-value in annotated tables.	analysis_output_formatting.py
