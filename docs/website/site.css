@@ -26,3 +26,15 @@
         width: 23%;
     }
 }
+
+/* Keep labels at a readable size even on large workflow diagrams. */
+.pipeline-diagram {
+    overflow: auto;
+    max-height: 80vh;
+    margin: 1rem 0;
+    border: 1px solid #ddd;
+}
+.pipeline-diagram svg {
+    display: block;
+    margin: auto;
+}

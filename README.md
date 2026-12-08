@@ -8,7 +8,11 @@ optional hashtag oligo (HTO) libraries.
 [![CRISPR Pipeline workflow, from sequencing and metadata to count matrices, quality control, inference, and reports](images/crispr_pipeline.png)](https://pinellolab.github.io/CRISPR_Pipeline/)
 
 **[Documentation](https://pinellolab.github.io/CRISPR_Pipeline/)** ·
-**[Run v1.1.0](https://github.com/pinellolab/CRISPR_Pipeline/tree/v1.1.0)**
+**[Install and verify](https://pinellolab.github.io/CRISPR_Pipeline/usage/#install-and-check-the-launcher)**
+
+The website and downloadable examples follow `main`. Record the commit with
+`git rev-parse HEAD` when sharing results. The [v1.1.0 tag](https://github.com/pinellolab/CRISPR_Pipeline/tree/v1.1.0)
+predates the current example bundles, pysceptre support and Nextflow startup fixes.
 
 ## What it does
 

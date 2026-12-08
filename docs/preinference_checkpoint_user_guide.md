@@ -1,6 +1,6 @@
 # Pause before inference, edit cells or covariates, then continue
 
-This guide applies to the current `dev` pipeline. It uses
+This guide applies to the current `main` pipeline. It uses
 **two ordinary Nextflow invocations**, not a custom run wrapper. The first
 ends successfully at a pre-inference MuData checkpoint; the second starts
 inference from that checkpoint. `checkpoint` is the default `ANALYSIS_mode`; explicitly select `full` for unattended inference.

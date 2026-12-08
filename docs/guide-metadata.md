@@ -1,6 +1,6 @@
 # Guide and HTO metadata
 
-The guide metadata connects each captured guide sequence to a stable identifier, targeting status, and (for cis/local analysis) its intended genomic element. The [repository example](downloadable-examples/guide_metadata.tsv) is a TSV with these columns:
+The guide metadata connects each captured guide sequence to a stable identifier, targeting status, and (for cis/local analysis) its intended genomic element. The [repository example](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/guide_metadata.tsv) is a TSV with these columns:
 
 ```text
 guide_id  spacer  targeting  type  guide_chr  guide_start  guide_end  strand  pam  intended_target_name  intended_target_chr  intended_target_start  intended_target_end
@@ -19,7 +19,7 @@ Validation checklist:
 5. Negative controls do not acquire accidental intended-target genes or coordinates.
 6. For dual-guide assays, retain both guide identities and enable `DUAL_GUIDE`; expect the post-assignment collapse to select the intended two-guide cells.
 
-For hashing assays, the `barcode_hashtag_map` file supplies HTO feature IDs/sequences (see the [example](downloadable-examples/hash_metadata.tsv)). The HTO read SeqSpec, reference, and mapping must match each other. HTO singlet and minimum-positive-cell filters are applied to the already RNA/guide-filtered population; a weak or mis-oriented HTO library can remove many usable-looking RNA cells. Compare per-set HTO counts and GMM-Demux calls in the dashboard before relaxing thresholds.
+For hashing assays, the `barcode_hashtag_map` file supplies HTO feature IDs/sequences (see the [example](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/hash_metadata.tsv)). The HTO read SeqSpec, reference, and mapping must match each other. HTO singlet and minimum-positive-cell filters are applied to the already RNA/guide-filtered population; a weak or mis-oriented HTO library can remove many usable-looking RNA cells. Compare per-set HTO counts and GMM-Demux calls in the dashboard before relaxing thresholds.
 
 ## Fixed guide intervals in FLASH base-editing mapping
 

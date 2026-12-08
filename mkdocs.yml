@@ -6,11 +6,15 @@ repo_name: pinellolab/CRISPR_Pipeline
 edit_uri: ""
 extra_css:
   - stylesheets/site.css
+extra_javascript:
+  - js/diagrams.js
 not_in_nav: /parameters.md
 docs_dir: build/docs-site
 site_dir: build/site
 theme:
   name: readthedocs
+  # Avoid a blocking CDN request on every page.
+  highlightjs: false
 nav:
   - Home: index.md
   - Set up:

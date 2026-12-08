@@ -13,11 +13,11 @@ under the collapsed **Execution history & diagnostics** section at the end.
 Biological QC and skipped-analysis warnings remain in their original sections.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:24px 0">
-<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>Gary Hon</h2><p>Completed calibration dashboard.</p><p><a href="../temporary-dashboards-20261023/GaryHonDataset.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
-<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>Engreitz cc-Perturb-seq</h2><p>Completed October 23 dashboard.</p><p><a href="../temporary-dashboards-20261023/Engreitz_ccPerturb.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
-<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>HuangFu</h2><p>Completed calibration dashboard, run 04.</p><p><a href="../temporary-dashboards-20261023/HuangFuDataset.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
-<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>Gersbach HTV2</h2><p>October 23 rerun with both RNA MAD filters off.</p><p><a href="../temporary-dashboards-20261023/Gersbach_HTV2.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
-<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>Gersbach gemX v3</h2><p>October 23 rerun with both RNA MAD filters off.</p><p><a href="../temporary-dashboards-20261023/Gersbach_gemX_v3.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
+<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>Gary Hon</h2><p>Completed calibration dashboard.</p><p><a href="https://pinellolab.github.io/CRISPR_Pipeline/temporary-dashboards-20261023/GaryHonDataset.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
+<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>Engreitz cc-Perturb-seq</h2><p>Completed October 23 dashboard.</p><p><a href="https://pinellolab.github.io/CRISPR_Pipeline/temporary-dashboards-20261023/Engreitz_ccPerturb.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
+<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>HuangFu</h2><p>Completed calibration dashboard, run 04.</p><p><a href="https://pinellolab.github.io/CRISPR_Pipeline/temporary-dashboards-20261023/HuangFuDataset.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
+<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>Gersbach HTV2</h2><p>October 23 rerun with both RNA MAD filters off.</p><p><a href="https://pinellolab.github.io/CRISPR_Pipeline/temporary-dashboards-20261023/Gersbach_HTV2.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
+<article style="border:1px solid #ccd6e0;border-radius:10px;padding:18px"><h2>Gersbach gemX v3</h2><p>October 23 rerun with both RNA MAD filters off.</p><p><a href="https://pinellolab.github.io/CRISPR_Pipeline/temporary-dashboards-20261023/Gersbach_gemX_v3.html" target="_blank" rel="noopener">Open dashboard ↗</a></p></article>
 </div>
 
 Reports are roughly 35–42 MB each because figures are embedded. Open one at a

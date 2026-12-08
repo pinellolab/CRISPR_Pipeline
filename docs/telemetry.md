@@ -5,6 +5,17 @@ See the [plugin installation guide](plugin-installation.md) for the tested
 Nextflow version and the [execution dashboard guide](live_wandb_execution_dashboard.md)
 for optional Weights & Biases upload and HTTP serving.
 
+## Keep monitoring local
+
+The default plugin config enables W&B upload and looks for the `WB_IGVF`
+credential. To keep the report on your own system, put
+`params.DASHBOARD_PLUGIN.upload = false` in the site config passed with `-c`.
+This preserves the local HTML dashboard. The built-in HTTP server is off by default.
+
+The root config also enables Seqera tracking when `TOWER_ACCESS_TOKEN` is set.
+Leave that variable unset in the launch environment for local monitoring, and
+launch Nextflow directly without the optional Axiom or W&B wrappers.
+
 ## Axiom telemetry
 
 The Axiom wrapper sends compact workflow and task events. It uses the

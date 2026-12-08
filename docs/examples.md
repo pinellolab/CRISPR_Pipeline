@@ -1,8 +1,10 @@
 # Example configs and datasets
 
-These examples target **CRISPR Pipeline v1.1.0**. Install the bundled dashboard
-plugin, pin Nextflow 26.04.6, and use the v1 parser as described in
-[Slurm setup](run-recipes.md#slurm-configuration).
+The website builds these downloads from `main`. For a new installation,
+[check the launcher](usage.md#install-and-check-the-launcher) and use the
+examples from the same checkout. The older `v1.1.0` tag lacks the
+`examples/` directory and its preparation script. Each website ZIP includes
+its own copy of the script. Reads and barcode allowlists are separate downloads.
 
 ## Configuration downloads
 
@@ -11,7 +13,7 @@ The same page explains its basic and advanced parameters.
 
 ## Study inputs
 
-Each ZIP contains the v1.1.0-compatible assay config, samplesheet, measurement-set
+Each ZIP contains the assay config, samplesheet, measurement-set
 metadata, guide metadata, and modality SeqSpecs. The Gary Hon example also
 includes HTO metadata and a FASTQ accession manifest. Get the reads and cell-barcode
 allowlist from the sources in the dataset README. The file layout in each
@@ -19,13 +21,13 @@ samplesheet preserves the corresponding run's modality and lane pairing.
 
 | Dataset | Measurements | Downloads |
 |---|---:|---|
-| Gasperini at-scale K562 CRISPRi | 32 sets · 388 rows | [ZIP](downloadable-examples/gasperini_at_scale.zip) · [Config](downloadable-examples/gasperini_at_scale/nextflow.config) · [Samplesheet](downloadable-examples/gasperini_at_scale/samplesheet.csv) · [Input notes](downloadable-examples/gasperini_at_scale/README.md) |
-| Replogle K562 day-6 essential genes | 48 GEM groups · 576 rows | [ZIP](downloadable-examples/replogle_k562_essential.zip) · [Config](downloadable-examples/replogle_k562_essential/nextflow.config) · [Samplesheet](downloadable-examples/replogle_k562_essential/samplesheet.csv) · [Input notes](downloadable-examples/replogle_k562_essential/README.md) |
-| Gary Hon WTC11 TF benchmark | 3 sets · 12 rows | [ZIP](downloadable-examples/gary_hon_tf_benchmark.zip) · [Config](downloadable-examples/gary_hon_tf_benchmark/nextflow.config) · [Samplesheet](downloadable-examples/gary_hon_tf_benchmark/samplesheet.csv) · [Input notes](downloadable-examples/gary_hon_tf_benchmark/README.md) |
+| Gasperini at-scale K562 CRISPRi | 32 sets · 388 rows | [ZIP](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/gasperini_at_scale.zip) · [Config](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/gasperini_at_scale/nextflow.config) · [Samplesheet](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/gasperini_at_scale/samplesheet.csv) · [Input notes](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/gasperini_at_scale/) |
+| Replogle K562 day-6 essential genes | 48 GEM groups · 576 rows | [ZIP](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/replogle_k562_essential.zip) · [Config](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/replogle_k562_essential/nextflow.config) · [Samplesheet](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/replogle_k562_essential/samplesheet.csv) · [Input notes](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/replogle_k562_essential/) |
+| Gary Hon WTC11 TF benchmark | 3 sets · 12 rows | [ZIP](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/gary_hon_tf_benchmark.zip) · [Config](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/gary_hon_tf_benchmark/nextflow.config) · [Samplesheet](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/gary_hon_tf_benchmark/samplesheet.csv) · [Input notes](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/gary_hon_tf_benchmark/) |
 
 The [examples directory on GitHub](https://github.com/pinellolab/CRISPR_Pipeline/tree/main/examples)
-also contains these files. Use the [tagged pipeline checkout](https://github.com/pinellolab/CRISPR_Pipeline/tree/v1.1.0)
-to execute them.
+also contains these files. In a clone, the shared helper is
+`examples/prepare_samplesheet.py`. In a ZIP, it is next to `samplesheet.csv`.
 
 ### Resolve the samplesheet
 
@@ -45,20 +47,20 @@ nextflow -c /path/to/example/nextflow.config -c /path/to/site.config \
   --ANALYSIS_mode checkpoint -work-dir /shared/run/work
 ```
 
-Run Nextflow from the release checkout. Set your site's Slurm queue, container
+Run Nextflow from your pinned checkout. Set your site's Slurm queue, container
 runtime and shared cache using the [Slurm recipe](run-recipes.md#slurm-configuration).
 Use `--ANALYSIS_mode full` for inference in the same invocation. The checkpoint
 is the recommended first run for input and cohort review.
 
 ## Input formats
 
-For smaller format references, see the [minimal RNA/guide samplesheet](downloadable-examples/samplesheet.csv),
-[hashing samplesheet](downloadable-examples/hashing_samplesheet.csv),
-[RNA SeqSpec](downloadable-examples/rna_seqspec.yml),
-[guide SeqSpec](downloadable-examples/guide_seqspec.yml),
-[HTO SeqSpec](downloadable-examples/hash_seqspec.yml),
-[guide metadata](downloadable-examples/guide_metadata.tsv), and
-[HTO metadata](downloadable-examples/hash_metadata.tsv).
+For smaller format references, see the [minimal RNA/guide samplesheet](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/samplesheet.csv),
+[hashing samplesheet](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/hashing_samplesheet.csv),
+[RNA SeqSpec](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/rna_seqspec.yml),
+[guide SeqSpec](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/guide_seqspec.yml),
+[HTO SeqSpec](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/hash_seqspec.yml),
+[guide metadata](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/guide_metadata.tsv), and
+[HTO metadata](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/hash_metadata.tsv).
 
 ## Completed benchmark output
 

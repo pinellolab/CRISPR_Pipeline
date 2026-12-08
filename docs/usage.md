@@ -7,7 +7,39 @@ CRISPR Pipeline maps RNA, guide, and optional HTO reads; performs quality contro
 - Nextflow **26.04.6** with `NXF_SYNTAX_PARSER=v1`, and a container runtime appropriate for your site. The integrated dashboard uses Apptainer by default. See [plugin setup](plugin-installation.md) for a Singularity-only launcher.
 - A clean, pinned pipeline checkout and persistent work directory. Use absolute input paths; for SLURM, every compute node must see the same work and input paths.
 - A complete samplesheet, RNA and guide SeqSpec YAMLs, guide metadata, barcode onlist, and a compatible GTF/genome build. HTO assays also need an HTO SeqSpec and metadata.
-- Enough space for references, container images, mapping, and inference. On the Pinello server, follow the [local storage policy](https://github.com/pinellolab/CRISPR_Pipeline/blob/dev/AGENTS.md) and the preparation preflight; other hosts need their own storage paths.
+- Enough space for references, container images, work files and results. Check the [resource requirements](run-recipes.md#validate-and-size-your-configuration) against your machine or cluster.
+
+## Install and check the launcher
+
+Use a shell with Git, Java and Nextflow installed. The checks below work without
+sequencing data. Choose a persistent, writable plugin directory on the launch
+host. On a cluster, use the shared paths in the [Slurm recipe](run-recipes.md#slurm-configuration).
+
+```bash
+git clone --branch main https://github.com/pinellolab/CRISPR_Pipeline.git
+cd CRISPR_Pipeline
+git rev-parse HEAD
+export NXF_VER=26.04.6
+export NXF_SYNTAX_PARSER=v1
+export NXF_PLUGINS_DIR="$HOME/.nextflow/plugins"
+bash run_support/install_dashboard_plugin.sh
+nextflow -version
+nextflow config . -profile local -flat > /dev/null
+```
+
+Save the commit printed by Git. To reproduce a run, use `git checkout --detach <commit>`
+in a clean clone before installing its [bundled plugin](plugin-installation.md).
+The installer should report a successful or existing installation, Nextflow
+should print 26.04.6 and the config check should exit successfully. This checks
+the launcher and configuration only. Container access and input files still
+need to be checked on your execution host.
+
+**Before your first run**, review [monitoring settings](telemetry.md).
+For a local dashboard without W&B upload, set `params.DASHBOARD_PLUGIN.upload = false`
+in your site config. Leave `TOWER_ACCESS_TOKEN` unset to keep automatic Seqera
+tracking off.
+
+## Prepare your inputs
 
 The [current examples](examples.md) include complete study samplesheets, metadata, and SeqSpecs. Resolve their paths to files accessible to each execution node. For new assays, check guide sequences, read orientation, barcode chemistry, and reference build.
 
@@ -16,7 +48,11 @@ run, assay, and QC settings to check before launch.
 
 ## Choose the run mode
 
-`ANALYSIS_mode` defaults to `checkpoint` in the `v1.1.0` release. It completes mapping, QC, and guide assignment, then publishes a pre-inference MuData without running inference. Use `full` for an unattended end-to-end analysis, or `continue` to validate an edited checkpoint and run inference. These are distinct Nextflow invocations. `-resume` only retries cached tasks in an invocation; it does not convert a checkpoint into a continuation.
+`ANALYSIS_mode` defaults to `checkpoint` on both `main` and `v1.1.0`. It completes mapping, QC, and guide assignment, then publishes a pre-inference MuData without running inference. Use `full` for an unattended end-to-end analysis, or `continue` to validate an edited checkpoint and run inference. These are distinct Nextflow invocations. `-resume` only retries cached tasks in an invocation; it does not convert a checkpoint into a continuation.
+
+The following template requests **full** analysis on a single host. Replace
+all paths, including the site resource config. Choose `checkpoint` for a first
+run that stops at QC.
 
 ```bash
 nextflow run /absolute/path/CRISPR_Pipeline/main.nf \
@@ -38,16 +74,12 @@ Before paying for a full run, verify that the SeqSpecs extract the intended cell
 
 After launch, inspect the live [execution dashboard](live_wandb_execution_dashboard.md). Each measurement set has its own mapping and preprocessing QC. The final [MuData dictionary](mudata_schema.md), [output guide](output.md) and [configuration guide](configuration.md) explain the resulting data.
 
-For an integrated live dashboard in a direct Nextflow run, first follow the
-[bundled plugin installation guide](plugin-installation.md). The plugin is
-is included by the release config and requires a one-time installation into your Nextflow plugin cache.
-
 ## What happens next
 
 1. SeqSpec validation and reference preparation.
 2. RNA, guide, and optional HTO mapping, followed by per-measurement-set RNA cell calling and QC.
 3. RNA/guide barcode intersection, guide assignment, optional HTO singlet and clone filters, then post-concatenation mitochondrial/gene QC.
-4. Inference using the **raw-count** MuData; temporary normalized PCA/UMAP data are visualization-only.
-5. Calibration, evaluation, final tables, the dashboard, and provenance artifacts.
+4. A default run stops at the checkpoint. Full runs and continuations perform inference using the **raw-count** MuData; temporary normalized PCA/UMAP data are visualization-only.
+5. Full runs and continuations publish the selected inference results and diagnostics.
 
-See [QC and filtering order](filtering_workflow.md) and [inference](inference.md) for the exact behavior and configurable exceptions.
+See [current QC and filtering order](postconcat_embedding_qc.md) and [inference](inference.md) for the exact behavior and configurable exceptions.

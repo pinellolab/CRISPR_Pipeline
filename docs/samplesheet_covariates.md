@@ -1,6 +1,6 @@
 # Samplesheet and checkpoint covariates
 
-These options are included in the current `dev` pipeline. The two paths serve different scopes: `cov_*` columns describe an entire measurement set; `external_*` columns introduced at a checkpoint describe individual retained cells.
+These options are included in the current `main` pipeline. The two paths serve different scopes: `cov_*` columns describe an entire measurement set; `external_*` columns introduced at a checkpoint describe individual retained cells.
 
 Add columns whose names begin with `cov_` to the usual CSV/TSV samplesheet. For example:
 

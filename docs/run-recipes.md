@@ -4,17 +4,21 @@ These commands show the supported entry points. Replace illustrative paths and s
 
 ## Slurm configuration
 
-Use the immutable `v1.1.0` tag for a reproducible deployment. The
-[all-options Slurm template](downloadable-examples/nextflow_slurm_all_options.config)
+These instructions use `main`. Record the commit printed below and check out
+that commit for repeat runs. If reproducing a `v1.1.0` run, use the original
+tag and its matching configuration. See [version differences](configuration.md#how-knee-filtering-works)
+and [monitoring settings](telemetry.md) before launch. The
+[all-options Slurm template](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/nextflow_slurm_all_options.config)
 lists active defaults and site settings by topic. The
-[compact Yang overlay](downloadable-examples/nextflow_yang.dev.config)
+[compact Yang overlay](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/nextflow_yang.dev.config)
 contains the Yang assay and QC overrides and defaults to a full analysis.
 Choose one overlay and supply your own samplesheet, output directory, shared
 work and cache paths, and scheduler partitions.
 
 ```bash
-git clone --branch v1.1.0 https://github.com/pinellolab/CRISPR_Pipeline.git
+git clone --branch main https://github.com/pinellolab/CRISPR_Pipeline.git
 cd CRISPR_Pipeline
+git rev-parse HEAD
 export NXF_VER=26.04.6
 export NXF_PLUGINS_DIR=/shared/nextflow-plugins
 export NXF_SYNTAX_PARSER=v1
@@ -70,8 +74,9 @@ Use `nextflow -c /path/site.config config . -profile slurm -flat` to review
 the effective executor, queue, container settings and assay parameters. The
 same command with `-profile local` checks a workstation configuration.
 
-Treat `max_cpus` and `max_memory` as per-task limits used by resource
-selectors. A Slurm partition must accommodate each task's actual request.
+Only some resource selectors use `max_cpus` and `max_memory`. Other tasks
+have fixed requests, including 16 CPUs and 128 GB of memory. Check the
+resolved requests against the available host or Slurm partition.
 Use a small measurement set and inspect the trace before setting limits for
 a full screen. Large RNA mapping, concatenation and global inference often
 have different bottlenecks. For run-specific task settings and work
