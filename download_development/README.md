@@ -7,7 +7,7 @@ This toolkit provides a two-step workflow to generate per-sample metadata and do
 
 ## Requirements
 
-- Python 3.7+
+- Python 3.10 or later for the pinned dependencies
 - IGVF API credentials (keypair JSON)
 - (Optional) Google Cloud credentials (`gcloud auth application-default login` OR set environment variable for `GOOGLE_APPLICATION_CREDENTIALS`="/path/to/your-service-account.json")
 - Install dependencies:
@@ -80,7 +80,10 @@ python3 download_igvf.py \
 
 This will:
 - Download FASTQ, YAML, and TSV files from the IGVF data portal
-- Verify MD5 checksums
+- Verify FASTQ content MD5 checksums where supplied. The generated sheet uses
+  the IGVF `content_md5sum` of the uncompressed bytes, even when keeping
+  `.gz` files. A mismatch after download stops the command before uploading
+  that file or publishing an updated sheet. Earlier transfers are retained.
 - Gunzip files and store them locally
 - Generate `updated_paths_test_fetch.tsv` with local file paths
 
@@ -117,7 +120,9 @@ If you want to **force upload** to the same path on google cloud, add:
 
 ## Dry Run
 
-Preview download/upload actions without performing them:
+To preview transfers, add the flag below to the download command. It reads
+a local TSV without credentials or network access and leaves the output
+directory, updated sample sheet and cloud storage untouched.
 
 ```bash
 --dry-run

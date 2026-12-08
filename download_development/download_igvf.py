@@ -8,7 +8,6 @@ import gzip
 import shutil
 from tqdm import tqdm
 from requests.auth import HTTPBasicAuth
-from google.cloud import storage
 
 
 SEQUENCE_FILE_COLUMNS = ['R1_path', 'R2_path']
@@ -42,7 +41,7 @@ def colored_print(color, message):
 
 def calculate_md5(filepath: str, chunk_size: int = 8192) -> str:
     """
-    Calculate the MD5 checksum of a file.
+    Calculate the IGVF content MD5 over uncompressed bytes.
 
     Args:
         filepath: Path to the file.
@@ -52,10 +51,12 @@ def calculate_md5(filepath: str, chunk_size: int = 8192) -> str:
     """
     md5 = hashlib.md5()
     try:
-        with open(filepath, 'rb') as f:
+        # generate_per_sample.py writes content_md5sum for both reads.
+        opener = gzip.open if str(filepath).endswith('.gz') else open
+        with opener(filepath, 'rb') as f:
             while chunk := f.read(chunk_size):
                 md5.update(chunk)
-    except IOError as e:
+    except (OSError, EOFError) as e:
         colored_print(Color.RED, f"Error reading file for MD5 calculation: {e}")
         return ""
     return md5.hexdigest()
@@ -105,8 +106,11 @@ def download_and_verify_file(accession: str, expected_md5: str, download_dir: st
         colored_print(Color.YELLOW, f"[Dry run] Would download: {download_url}")
         colored_print(Color.YELLOW, f"[Dry run] Would produce: {target_path} "
                                     f"({'unzipped' if want_unzipped else 'gzipped'})")
+        if args.gcs_upload:
+            print(f"[Dry run] Would upload {target_path} to gs://{args.gcs_bucket}/{args.gcs_prefix}")
         return None, None
 
+    expected_md5 = "" if pd.isna(expected_md5) else str(expected_md5).strip().lower()
     # --- 1. Check if file already exists ---
     if os.path.exists(target_path):
         if expected_md5:
@@ -185,7 +189,7 @@ def download_and_verify_file(accession: str, expected_md5: str, download_dir: st
             colored_print(Color.RED, f"CRITICAL: Checksum mismatch for {accession}!")
             colored_print(Color.RED, f"  - Expected: {expected_md5}")
             colored_print(Color.RED, f"  - Got:      {actual_md5}")
-            colored_print(Color.RED, f"The downloaded file at {produced_path} may be corrupt.")
+            raise ValueError(f"Checksum mismatch for {accession}. Stopping before upload.")
     else:
         colored_print(Color.YELLOW, f"No checksum provided for {accession}. Skipping verification.")
 
@@ -205,7 +209,8 @@ def process_sample_sheet(df, auth: HTTPBasicAuth, args, file_types='all', output
       - Configuration: seqspec (when file_types in ['other','all'])
       - Tabular: barcode_onlist, guide_design, barcode_hashtag_map (when file_types in ['other','all'])
     """
-    os.makedirs(output_dir, exist_ok=True)
+    if not args.dry_run:
+        os.makedirs(output_dir, exist_ok=True)
 
     cols_to_update = []
     if file_types in ['fastq', 'all']:
@@ -259,17 +264,14 @@ def process_sample_sheet(df, auth: HTTPBasicAuth, args, file_types='all', output
                 args=args
             )
 
-            # In dry-run or error cases, keep original value
-            if not result:
+            if args.dry_run:
                 continue
-
             local_path, gcs_path = result
-            final_path = gcs_path if (args.gcs_upload and gcs_path) else local_path
-
-            # If failed to resolve a final path, don't clobber the accession
-            if final_path:
-                resolved_path_cache[accession] = final_path
-                df.at[idx, col] = final_path
+            if not local_path or (args.gcs_upload and not gcs_path):
+                raise OSError(f"Transfer failed for {accession}. Stopping before publishing the sheet.")
+            final_path = gcs_path if args.gcs_upload else local_path
+            resolved_path_cache[accession] = final_path
+            df.at[idx, col] = final_path
 
     return df
 
@@ -277,6 +279,8 @@ def upload_to_gcs(path, args):
     """Upload file to GCS if it doesn't already exist or if forced.
     Returns the full gs:// URL of the uploaded (or existing) object, or None on failure.
     """
+    from google.cloud import storage
+
     gcs_rel_path = os.path.join(args.gcs_prefix, os.path.basename(path))
     client = storage.Client()
     bucket = client.bucket(args.gcs_bucket)
@@ -297,7 +301,7 @@ def upload_to_gcs(path, args):
         return None
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(
         description='Download and verify FASTQ, configuration, and tabular files from the IGVF portal. '
                     'Also, optionally upload the files to a google cloud bucket.',
@@ -341,15 +345,20 @@ if __name__ == "__main__":
     parser.add_argument('--dry-run', action='store_true',
                         help='Print actions without performing download/upload.')
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.gcs_upload and (not args.gcs_bucket or not args.gcs_prefix):
         raise ValueError("When using --gcs-upload, both --gcs-bucket and --gcs-prefix must be provided.")
 
     try:
         # Get authentication using the get_auth function
-        auth = get_auth(args.keypair)
+        auth = None if args.dry_run else get_auth(args.keypair)
 
-        df = pd.read_csv(args.sample, sep='\t')
+        if args.dry_run:
+            # Avoid pandas' automatic fetching of URL inputs during a preview.
+            with open(args.sample, 'rb') as sheet:
+                df = pd.read_csv(sheet, sep='\t')
+        else:
+            df = pd.read_csv(args.sample, sep='\t')
 
         # Only require FASTQ-related columns if downloading FASTQs
         if args.file_types in ['fastq', 'all']:
@@ -364,20 +373,21 @@ if __name__ == "__main__":
         # Create a new TSV with additional columns for local/GCS file paths
         output_basename = os.path.basename(args.sample)
         updated_paths_filename = f"updated_paths_{output_basename}"
+        if args.dry_run:
+            print(f"[Dry run] Would write {updated_paths_filename}")
+            if args.gcs_upload:
+                print(f"[Dry run] Would upload {updated_paths_filename} to gs://{args.gcs_bucket}/{args.gcs_prefix}")
+            return
         local_paths_df.to_csv(updated_paths_filename, sep='\t', index=False)
 
         colored_print(Color.GREEN, "\nAll download and verification tasks complete.")
         colored_print(Color.GREEN, f"Successfully created sample sheet with updated paths: {updated_paths_filename}")
 
         if args.gcs_upload:
-            try:
-                gcs_url = upload_to_gcs(updated_paths_filename, args)
-                if gcs_url:
-                    colored_print(Color.GREEN, f"Sample sheet uploaded to: {gcs_url}")
-                else:
-                    colored_print(Color.RED, "Sample sheet upload to GCS failed.")
-            except Exception as e:
-                colored_print(Color.RED, f"Failed to upload sample sheet to GCS: {e}")
+            gcs_url = upload_to_gcs(updated_paths_filename, args)
+            if not gcs_url:
+                raise OSError("Sample sheet upload to GCS failed.")
+            colored_print(Color.GREEN, f"Sample sheet uploaded to: {gcs_url}")
 
     except FileNotFoundError as e:
         colored_print(Color.RED, f"[FileNotFoundError] {e}")
@@ -391,3 +401,7 @@ if __name__ == "__main__":
     except Exception as e:
         colored_print(Color.RED, f"[Unexpected {type(e).__name__}] {e}")
         raise
+
+
+if __name__ == "__main__":
+    main()
