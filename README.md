@@ -1,6 +1,15 @@
-# CRISPR Pipeline
+# UniPerturb
 
-CRISPR Pipeline is a Nextflow workflow for turning raw single-cell CRISPR
+<a name="crispr-pipeline"></a>
+
+<p align="center">
+  <a href="https://pinellolab.github.io/CRISPR_Pipeline/">
+    <img src="images/uniperturb.png" width="260" alt="UniPerturb unicorn with a DNA double-helix horn and a mane of guide RNA hairpins">
+  </a>
+</p>
+
+UniPerturb is the official IGVF Perturb-seq pipeline.
+This Nextflow workflow turns raw single-cell CRISPR
 screen reads into quality-controlled count matrices and perturbation results.
 It supports transcriptome-wide and targeted assays with RNA, guide RNA, and
 optional hashtag oligo (HTO) libraries.
@@ -15,8 +24,6 @@ The website and downloadable examples follow `main`. Record the commit with
 predates the current example bundles, pysceptre support and Nextflow startup fixes.
 
 ## What it does
-
-<img align="right" src="images/uniperturb.png" width="180" alt="UniPerturb unicorn with a DNA double-helix horn and a mane of guide RNA hairpins">
 
 - **Map and quantify** RNA, guides, and optional HTOs using SeqSpec-defined read structure.
 - **Apply QC and call guides**, with optional HTO demultiplexing. Collect raw counts, annotations, and guide assignments in MuData.
