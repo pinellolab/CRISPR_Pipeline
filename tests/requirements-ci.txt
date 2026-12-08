@@ -1,0 +1,31 @@
+# CPU test environment, Python 3.12. Keep the Python SCEPTRE pin in sync
+# with modules/local/guide_assignment_pysceptre/environment.yml.
+pytest==8.4.2
+mkdocs==1.6.1
+numpy==2.2.6
+pandas==2.3.2
+scipy==1.16.3
+anndata==0.12.19
+mudata==0.3.10
+h5py==3.16.0
+zarr==2.18.7
+scanpy==1.11.5
+matplotlib==3.11.2
+threadpoolctl==3.8.0
+pysceptre @ git+https://github.com/broadinstitute/pysceptre@7adaa9f5fda12e0cf87df972c8fe73b73ef13e7d
+pyarrow==26.0.1
+polars==2.2.0
+gtfparse==3.0.5
+biopython==1.88
+pysam==0.24.1
+pybiomart==0.2.0
+pyranges==0.1.7
+scrublet==0.2.3
+igraph==1.0.0
+leidenalg==0.12.0
+plotly==7.2.0
+seaborn==0.13.2
+scikit-learn==1.7.2
+statsmodels==0.15.0
+tabulate==0.10.0
+PyYAML==6.0.4
