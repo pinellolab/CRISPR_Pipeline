@@ -37,6 +37,7 @@ nav:
       - Inference and calibration: inference.md
       - Tools and modules: tool-and-module-map.md
   - Outputs:
+      - Verify a published result: reproducibility.md
       - Output files: output.md
       - Real result examples: output-gallery.md
       - Temporary benchmark review: temporary-benchmarks.md

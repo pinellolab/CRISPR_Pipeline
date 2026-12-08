@@ -41,6 +41,7 @@ PAGES = (
     "tool-and-module-map.md",
     "output.md",
     "output-gallery.md",
+    "reproducibility.md",
     "mudata_schema.md",
     "qc_outputs.md",
     "target_aware_gene_filter.md",

@@ -22,7 +22,7 @@ PAGES_URL = "https://pinellolab.github.io/CRISPR_Pipeline/"
 
 def markdown_links():
     """Inspect links and images as served from their actual locations on GitHub."""
-    sources = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "examples").rglob("*.md")]
+    sources = [ROOT / "README.md", ROOT / "outputs/README.md", ROOT / "example_data/README.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "examples").rglob("*.md")]
     fences = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$", re.M | re.S)
     targets = re.compile(r"""\]\(\s*<?([^\s)>]+)|(?:href|src)=["']([^"']+)["']""")
     for source in sources:

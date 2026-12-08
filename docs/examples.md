@@ -6,6 +6,8 @@ examples from the same checkout. The older `v1.1.0` tag lacks the
 `examples/` directory and its preparation script. Each website ZIP includes
 its own copy of the script. Reads and barcode allowlists are separate downloads.
 
+For a published figure, [check which run and revision produced it](reproducibility.md) before using these templates.
+
 ## Configuration downloads
 
 Choose an assay overlay or Slurm template from the [configuration downloads](configuration.md#config-downloads).

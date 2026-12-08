@@ -28,6 +28,8 @@ Full runs continue to [inference with R SCEPTRE and PerTurbo](../inference.md).
 
 ## Understand results
 
+- [Verify a published result](../reproducibility.md) by matching its source data, run record and code revision.
+
 - [Current QC order](../postconcat_embedding_qc.md) explains when cells enter and leave each stage.
   The [older filtering diagrams](../filtering_workflow.md) document historical runs.
 - [Inference and calibration](../inference.md) cover local SCEPTRE/PerTurbo tests,

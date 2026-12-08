@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-from build_docs_site import DOCS, PAGES, ROOT, render_configuration
+from build_docs_site import DATASET_EXAMPLES, DOCS, PAGES, ROOT, render_configuration
 from render_slurm_config import (
     CONTAINER_BLOCK, OUTPUT, PARAM_BLOCK, assignments, render as render_slurm_config,
 )
@@ -101,6 +101,12 @@ def main():
     for relative in ("nextflow.config", "nextflow_cc.config", "nextflow_tapseq.config",
                      "conf/simplified_pipeline/nextflow_yang.dev.config", "docs/examples.md"):
         require(f"v{release}" in (ROOT / relative).read_text(), f"{relative} has a stale release version")
+    for dataset in DATASET_EXAMPLES:
+        folder = ROOT / "examples/datasets" / dataset
+        header = (folder / "nextflow.config").read_text().splitlines()[0]
+        readme = (folder / "README.md").read_text()
+        require(f"(manifest v{release})" in header, f"{dataset} has a stale configuration header")
+        require(f"**v{release}**" in readme, f"{dataset} has a stale manifest version in README")
     print(f"Documentation and bundled plugin checks passed ({len(PAGES)} pages, plugin {version})")
 
 
