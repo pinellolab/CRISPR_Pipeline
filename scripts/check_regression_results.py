@@ -34,11 +34,14 @@ def check(paths):
     required = {
         "test_package_preserves_original_samplesheet[csv]",
         "test_package_preserves_original_samplesheet[tsv]",
+        "test_package_preserves_original_samplesheet[direct-csv]",
+        "test_package_preserves_original_samplesheet[direct-tsv]",
         "test_nextflow_resolves_the_parameters",
         "test_the_r_driver_passes_its_own_checks",
         "test_summary_separates_tested_guides_from_reported_pairs",
         "test_on_target_outputs_match_the_pre_fix_snapshot",
         "test_mixed_and_duplicate_records",
+        "test_post_concat_qc_violins_use_single_color_beyond_40_measurement_sets",
     }
     problems.extend(f"Missing required test {name}" for name in sorted(required - tested))
     if problems:

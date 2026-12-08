@@ -229,21 +229,38 @@ def workflowSucceeded() {
 def packageIgvfResults(outdir) {
     def Files = java.nio.file.Files
     def root = new File(outdir.toString()).toPath().toAbsolutePath().normalize()
+    // Match mergeMudata's publishDir, including the default ./pipeline_outputs.
+    def out = outdir.toString().replaceAll('/$','')
+    def analysisDir = (out == 'pipeline_outputs' || out.endsWith('/pipeline_outputs')) ?
+        root : root.resolve('pipeline_outputs')
     def results = root.resolve('results')
     def upload = results.resolve('pipeline_results')
     def extras = results.resolve('results_extra_files')
     Files.createDirectories(upload)
     Files.createDirectories(extras)
 
-    def sheet = ['original_samplesheet.csv', 'original_samplesheet.tsv'].find {
-        Files.isRegularFile(root.resolve('pipeline_info').resolve(it))
+    def originals = ['original_samplesheet.csv', 'original_samplesheet.tsv']
+    def sheets = originals.findAll { Files.isRegularFile(root.resolve('pipeline_info').resolve(it)) }
+    if (!sheets) throw new IllegalStateException('IGVF package is missing the original samplesheet')
+    if (sheets.size() > 1) {
+        throw new IllegalStateException('Both CSV and TSV samplesheets exist in pipeline_info. Check which belongs to this run before packaging.')
     }
-    if (!sheet) throw new IllegalStateException('IGVF package is missing the original samplesheet')
+    def sheet = sheets.first()
+    // Reject stale files before updating any links. Reusing the same hard link is safe.
+    def sheetSource = root.resolve('pipeline_info').resolve(sheet)
+    originals.each { String original ->
+        def target = upload.resolve(original.replace('original_', ''))
+        if (Files.isSymbolicLink(target) || (Files.exists(target) &&
+                (original != sheet || !Files.isSameFile(target, sheetSource)))) {
+            throw new IllegalStateException("Conflicting samplesheet already exists at ${target}. Check the previous package before retrying.")
+        }
+    }
     ['inference_mudata.h5mu', 'pipeline_qc_metrics.json', 'nextflow.log', sheet].each { String name ->
-        def source = name == 'inference_mudata.h5mu' ? root.resolve('pipeline_outputs').resolve(name) :
+        def source = name == 'inference_mudata.h5mu' ? analysisDir.resolve(name) :
             (name == 'nextflow.log' || name == sheet) ? root.resolve('pipeline_info').resolve(name) : root.resolve(name)
         if (!Files.isRegularFile(source)) throw new IllegalStateException("IGVF package missing ${source}")
         def target = upload.resolve(name == sheet ? name.replace('original_', '') : name)
+        if (name == sheet && Files.exists(target)) return
         if (Files.exists(target)) Files.delete(target)
         Files.createLink(target, source)
     }
