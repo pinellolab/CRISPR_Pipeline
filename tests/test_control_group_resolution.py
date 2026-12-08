@@ -261,10 +261,9 @@ def test_both_processes_are_driven_by_the_resolution_not_by_the_raw_params():
     assert "--control-group-provenance ${control_group.perturbo_provenance}" in perturbo_module
 
     # Every method branch measures the mode once from the data and every call
-    # site passes that same map: five branches (sceptre, pysceptre, perturbo,
-    # sceptre+perturbo, default), three SCEPTRE calls, three PerTurbo calls,
-    # and nothing reads the parameter-only resolution directly.
-    assert workflow.count("resolve_inference_mode(") == 5
+    # site passes that same map: four branches, three SCEPTRE calls, three
+    # PerTurbo calls, and nothing reads the parameter-only resolution directly.
+    assert workflow.count("resolve_inference_mode(") == 4
     assert len(re.findall(r"inference_sceptre\(.*, mode\)", workflow)) == 3
     assert len(re.findall(r"inference_perturbo\(.*, mode\)", workflow)) == 3
     assert "control_group.sceptre_control_group)" not in workflow
@@ -585,3 +584,34 @@ def test_the_sceptre_driver_takes_the_moi_mode_as_its_eighth_argument():
     assert "moi_override <- if (length(args) >= 8" in SCEPTRE_R
     assert "moi_override = moi_override" in SCEPTRE_R
     assert 'fixed_moi %in% c("low", "high")' in SCEPTRE_R
+
+
+def test_supported_release_methods_match_workflow_and_r_entry_points():
+    """Release selectors and their default branches must agree with the schema."""
+    import json
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    schema = json.loads((root / "nextflow_schema.json").read_text())
+    props = {k: v for group in schema["$defs"].values()
+             for k, v in group.get("properties", {}).items()}
+    selectors = [
+        ("GUIDE_ASSIGNMENT_method", "sceptre", {"sceptre", "cleanser"},
+         "guide_assignment_pipeline", "guide_assignment_sceptre", "assign_grnas_sceptre.R"),
+        ("INFERENCE_method", "default", {"sceptre", "perturbo", "sceptre,perturbo", "default"},
+         "inference_pipeline", "inference_sceptre", "inference_sceptre.R"),
+    ]
+    for key, default, methods, workflow, module, script in selectors:
+        assert props[key]["default"] == default
+        assert set(props[key]["enum"]) == methods
+        source = (root / "subworkflows/local" / workflow / "main.nf").read_text()
+        matches = list(re.finditer(rf'params\.{key}\s*==\s*["\x27]([^"\x27]+)["\x27]', source))
+        assert {match[1] for match in matches} == methods
+        i = next(i for i, match in enumerate(matches) if match[1] == default)
+        end = matches[i+1].start() if i+1 < len(matches) else len(source)
+        branch = source[matches[i].end():end]
+        assert f"{module}(" in branch
+        if key == "INFERENCE_method":
+            assert "inference_perturbo(" in branch
+        command = (root / "modules/local" / module / "main.nf").read_text()
+        assert script in command
+        assert (root / "bin" / script).is_file()

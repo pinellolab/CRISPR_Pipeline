@@ -42,13 +42,7 @@ def covariate_config_from_flags(
 
     Each boolean-flag argument is the literal ``--cov-*`` string value
     (``"true"``, ``"false"`` or ``None`` for an omitted flag); ``custom`` is
-    the free-form spec passed straight through. The comparisons mirror the
-    Nextflow defaults in ``nextflow.config``'s ``INFERENCE_COV_*`` (mito,
-    ribo and guide_count default off; batch, detected_genes and guide_umis
-    default on), so an omitted flag (``None``) behaves like the pipeline's
-    default. ``bin/sweep_inference_covariates.py`` reuses this function so a
-    ``covariate_sweep_designs.tsv`` row maps to exactly the config a Nextflow
-    run with the same ``INFERENCE_COV_*`` values would produce.
+    the free-form spec passed straight through. Nextflow supplies explicit values at launch.
     """
     return {
         "mito": mito != "false",
@@ -66,13 +60,10 @@ def build_pairs_to_test(
 ) -> pd.DataFrame:
     """The h5mu-safe ``pairs_to_test`` frame ``main()`` writes to ``uns``.
 
-    Shared with ``bin/sweep_inference_covariates.py`` so a covariate sweep
-    tests exactly the pairs a pipeline run would, rather than a
-    reimplementation that could silently drift from this one. Mutates
-    ``mudata.mod["guide"].var`` in place (adds the intended-target-group
-    columns ``enrich_pairs_with_target_metadata`` needs), the same side
-    effect ``main()`` always had. For predefined pairs, optionally record
-    unmatched input rows separately without altering the returned frame.
+    Annotates ``mudata.mod["guide"].var`` in place with the intended-target
+    groups used by ``enrich_pairs_with_target_metadata``. For predefined
+    pairs, optionally record unmatched input rows in a separate file
+    without altering the returned frame.
     """
     gvar = annotate_intended_target_groups(mudata.mod["guide"].var)
     mudata.mod["guide"].var = gvar

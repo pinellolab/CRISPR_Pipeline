@@ -38,8 +38,9 @@ def check(paths):
         "test_package_preserves_original_samplesheet[direct-tsv]",
         "test_nextflow_resolves_the_parameters",
         "test_the_r_driver_passes_its_own_checks",
-        "test_summary_separates_tested_guides_from_reported_pairs",
-        "test_on_target_outputs_match_the_pre_fix_snapshot",
+        "test_supported_release_methods_match_workflow_and_r_entry_points",
+        "test_both_processes_are_driven_by_the_resolution_not_by_the_raw_params",
+        "test_single_chunk_preserves_full_hdf5",
         "test_mixed_and_duplicate_records",
         "test_post_concat_qc_violins_use_single_color_beyond_40_measurement_sets",
     }

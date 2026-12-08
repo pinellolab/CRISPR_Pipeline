@@ -8,13 +8,13 @@ A MuData file stores one row per retained cell. The `gene` and `guide` modalitie
 |---|---|
 | Checkpoint (default) | `preinference_checkpoint/<run-name>/preinference_mudata.h5mu` and `preinference_manifest.json` in the same directory. This stage precedes inference. |
 | Default inference | `pipeline_outputs/inference_mudata.h5mu` contains the annotated local and global tables in `MuData.uns`. If the output directory is already named `pipeline_outputs`, look directly inside it. |
-| Experimental Python inference | The [Python result tables and plots](inference.md#pysceptre-inference_methodpysceptre) appear under `inference/`. The process passes its H5MU to downstream tasks and leaves it in the Nextflow work directory. |
+| Other inference methods | See [output files by method](output.md#other-inference-methods). An H5MU passed to downstream tasks can remain in the Nextflow work directory. |
 
 Download the [field dictionary](mudata_schema_catalog.tsv) as a tab-separated file. The `sheet` column identifies each section. This page is generated from the same file with `python3 bin/render_mudata_schema_docs.py`.
 
 ## Scope and stability
 
-**Always** refers to the standard samplesheet workflow after the producing stage. Imported files and synthetic inputs that bypass preprocessing can omit those fields. Additional `guide.var` columns can come from input metadata. The default merger removes older `cis_*` and `trans_*` aliases and the unannotated `per_*_results` keys. Python inference writes unannotated and annotated local tables with unprefixed metrics and produces no global tables.
+**Always** refers to the standard samplesheet workflow after the producing stage. Imported files and synthetic inputs that bypass preprocessing can omit those fields. Additional `guide.var` columns can come from input metadata. The default merger removes older `cis_*` and `trans_*` aliases and the generic `per_*_results` keys. Its annotated tables use `local_analysis_*` and `global_analysis_*` keys.
 
 During configured inference, the pipeline replaces the top-level `MuData.obs` with the selected design. Look in each modality’s `.obs` for earlier QC annotations. Check `MuData.uns['inference_continuous_covariates']` and `MuData.uns['inference_batch_covariate']` for retained terms. A constant batch can be dropped even when requested.
 
@@ -44,7 +44,7 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 |---|---|---|---|---|---|
 | gene.X | RNA counts | sparse integer matrix | Always | Filtered cell-by-gene UMI count matrix; values remain counts rather than normalized expression. | RNA mapping and preprocessing |
 | guide.X | Guide counts | sparse integer matrix | Always | Raw cell-by-guide UMI count matrix before binary guide assignment. | Guide mapping |
-| guide.layers | guide_assignment | sparse binary matrix | After guide assignment | Final cell-by-guide assignment used by inference and QC; nonzero means that guide is assigned to the cell. | R SCEPTRE, CLEANSER or assign_grnas_pysceptre.py |
+| guide.layers | guide_assignment | sparse binary matrix | After guide assignment | Final cell-by-guide assignment used by inference and QC; nonzero means that guide is assigned to the cell. | add_guide_assignment.py (R SCEPTRE) or CLEANSER integration |
 | guide.layers | guide_assignment_posteriors | sparse/dense float matrix | CLEANSER when emitted | Per-cell, per-guide assignment posterior/probability retained separately from the binary assignment. | CLEANSER integration |
 | hashing.X | Hash counts | sparse integer matrix | Hashing only | Cell-by-hashtag UMI count matrix carried through hashing demultiplexing. | Hash mapping/demultiplexing |
 
@@ -80,7 +80,6 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | guide.obs | num_expressed_guides | integer | Always | Number of guides with at least one raw guide UMI in the cell; this is not the number of assigned guides. | create_mdata.py |
 | guide.obs | total_guide_umis | integer | Always | Sum of raw guide UMIs in the cell; this is not derived from guide_assignment. | create_mdata.py |
 | MuData.obs and modality obs | assigned_guides_before_qc | integer | After guide assignment | Nonzero assignment calls before the minimum and maximum guide-count checks. | filter_guide_assignment_qc.py |
-| guide.obs | n_guides_assigned | integer | GUIDE_ASSIGNMENT_method = 'pysceptre' | Number of guides pysceptre's mixture model assigned to the cell (nonzero entries of guide.layers['guide_assignment']). | assign_grnas_pysceptre.py |
 | MuData.obs and modality obs | clone_status | categorical | After clone detection (ENABLE_CLONE_REMOVAL) | Clone call for the cell: non_clonal, clonal_retained, clonal_removed, ambiguous_retained or ambiguous_removed. Written for every kept cell, including under CLONE_REMOVAL_action = 'mark_only'. | remove_clonal_cells.py |
 | MuData.obs and modality obs | is_clonal | boolean | After clone detection (ENABLE_CLONE_REMOVAL) | True when the cell's clone_size is at least CLONE_REMOVAL_min_clone_size. | remove_clonal_cells.py |
 | hashing.obs | batch | categorical | Hashing only | Input batch label for each hashtag-count row. | Hash mapping |
@@ -230,18 +229,16 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | guide.uns | moi | one-element string array | Always | Recorded or inferred multiplicity-of-infection class: high or low. | create_mdata.py |
 | MuData.uns | pairs_to_test | DataFrame | From inference preparation onward when retained | Requested pairs with guide_id and gene_id. This table can remain in the final file. | prepare_inference.py |
 | MuData.uns | guide_assignment_cell_filter | dictionary | After guide-assignment QC | Minimum and maximum guide-count settings and aggregate cell counts before and after QC. | filter_guide_assignment_qc.py |
-| MuData.uns | pysceptre_assignment | dictionary | GUIDE_ASSIGNMENT_method = 'pysceptre' | pysceptre guide-assignment settings: pysceptre_version, probability_threshold, n_nonzero_cells_cutoff, backup_threshold, categorical_covariates, design (column names) and n_jobs. | assign_grnas_pysceptre.py |
-| MuData.uns | inference_method | string | INFERENCE_method = 'pysceptre' | Inference method that wrote the result tables in this MuData; 'pysceptre' for the pysceptre branch. | inference_pysceptre.py |
 | MuData.uns | hto_post_clone_filter | dictionary | Hashing after assignment QC, before clone removal | HTO threshold, singlet policy and counts. The legacy key is retained for compatibility. Earlier builds incorrectly recorded this step as following clone removal. | filter_hto_post_clone.py |
 | MuData.uns | external_covariates | list of strings | Checkpoint continuation | Names of validated external_* covariates included in the continued MuData. | prepare_external_mudata.py |
 | MuData.uns | preinference_parent_sha256 | SHA-256 string | Checkpoint continuation | Hash of the immutable parent checkpoint MuData used for this continuation. | prepare_external_mudata.py |
-| MuData.uns | inference_continuous_covariates | list of strings | Configured inference, including Python | Names of retained continuous design columns, including log-transformed counts. | inference_covariates.py |
-| MuData.uns | inference_batch_covariate | string | Configured inference, including Python | Batch column name, or an empty string if disabled, unavailable or constant. | inference_covariates.py |
-| MuData.uns | inference_covariate_config | list of strings | Configured inference, including Python | Requested settings as key=value strings. The retained design can omit constant terms. | inference_covariates.py |
-| MuData.uns | local_analysis_per_guide_results | DataFrame | Default and Python inference | Annotated local per-guide results. Python uses unprefixed metric names. | merge_local_global_results.py or inference_pysceptre.py |
-| MuData.uns | local_analysis_per_element_results | DataFrame | Default and Python inference | Annotated local per-element results. Python uses unprefixed metric names. | merge_local_global_results.py or inference_pysceptre.py |
-| MuData.uns | global_analysis_per_guide_results | DataFrame | Current final default inference | Global/trans all-by-all PerTurbo guide-gene results and annotations. | merge_local_global_results.py |
-| MuData.uns | global_analysis_per_element_results | DataFrame | Current final default inference | Global/trans all-by-all PerTurbo element-gene results aggregated across guides. | merge_local_global_results.py |
+| MuData.uns | inference_continuous_covariates | list of strings | Configured inference | Names of retained continuous design columns, including log-transformed counts. | inference_covariates.py |
+| MuData.uns | inference_batch_covariate | string | Configured inference | Batch column name, or an empty string if disabled, unavailable or constant. | inference_covariates.py |
+| MuData.uns | inference_covariate_config | list of strings | Configured inference | Requested settings as key=value strings. The retained design can omit constant terms. | inference_covariates.py |
+| MuData.uns | local_analysis_per_guide_results | DataFrame | Default inference or optional PerTurbo H5MU with local results | Local per-guide results. The default merger adds annotations and combines R SCEPTRE and PerTurbo metrics. | merge_local_global_results.py or perturbo_v2_pipeline_adapter.py |
+| MuData.uns | local_analysis_per_element_results | DataFrame | Default inference or optional PerTurbo H5MU with local results | Local per-element results. The default merger adds annotations and combines R SCEPTRE and PerTurbo metrics. | merge_local_global_results.py or perturbo_v2_pipeline_adapter.py |
+| MuData.uns | global_analysis_per_guide_results | DataFrame | Default inference or optional PerTurbo H5MU | Global per-guide PerTurbo results. The default merger adds annotations. | merge_local_global_results.py or perturbo_v2_pipeline_adapter.py |
+| MuData.uns | global_analysis_per_element_results | DataFrame | Default inference or optional PerTurbo H5MU | Global per-element PerTurbo results. The default merger adds annotations. | merge_local_global_results.py or perturbo_v2_pipeline_adapter.py |
 | MuData.uns | cis_per_guide_results | DataFrame | Legacy output alias | Older name for local per-guide results; read for backward compatibility. | legacy pipeline |
 | MuData.uns | cis_per_element_results | DataFrame | Legacy output alias | Older name for local per-element results; read for backward compatibility. | legacy pipeline |
 | MuData.uns | trans_per_guide_results | DataFrame | Legacy output alias | Older name for global per-guide results; read for backward compatibility. | legacy pipeline |
@@ -254,8 +251,8 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | MuData.uns | n_cells_without_assigned_guide | integer | After assignment concatenation | Input cells with no assignments. | mudata_concat.py |
 | MuData.uns | frac_cells_with_assigned_guide | float | After assignment concatenation | Fraction of input cells with at least one assignment. | mudata_concat.py |
 | MuData.uns | clone_removal | dictionary | After clone detection | Action, settings and aggregate cell counts from this stage. | remove_clonal_cells.py |
-| MuData.uns | per_guide_results | DataFrame | Single-method outputs including Python | Unannotated per-guide results. The default merger removes this key. | inference_pysceptre.py and single-method writers |
-| MuData.uns | per_element_results | DataFrame | Single-method outputs including Python | Unannotated per-element results. The default merger removes this key. | inference_pysceptre.py and single-method writers |
+| MuData.uns | per_guide_results | DataFrame | Method-specific task H5MU when written | Per-guide results for the selected method or method combination. The default merger removes this key. | merge_sceptre_chunk_results.py, merge_method_results.py or perturbo_v2_pipeline_adapter.py |
+| MuData.uns | per_element_results | DataFrame | Method-specific task H5MU when written | Per-element results for the selected method or method combination. The default merger removes this key. | merge_sceptre_chunk_results.py, merge_method_results.py or perturbo_v2_pipeline_adapter.py |
 
 ## Result columns
 
@@ -302,14 +299,8 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | per-element annotations | guide_ids | delimited string | Current annotated element tables | Guide identifiers aggregated into the element. | analysis_output_formatting.py |
 | per-element annotations | num_guides | integer | Current annotated element tables | Number of guides represented by the element. | analysis_output_formatting.py |
 | per-element results | gene_id | string | All per-element tables | Tested gene identifier. | analysis_output_formatting.py |
-| Python result metrics | fold_change | float | Python local results | Estimated fold change. | inference_pysceptre.py |
-| Python result metrics | se_fold_change | float | Python local results | Standard error of the fold change. | inference_pysceptre.py |
-| Python result metrics | log2_fc | float | Python local results | Base-two logarithm of the fold change. | inference_pysceptre.py |
-| Python result metrics | p_value | float | Python local results | Raw p-value. | inference_pysceptre.py |
-| Python result metrics | q_value | float | Python local results | Adjusted p-value. | inference_pysceptre.py |
-| Python result metrics | n_nonzero_trt | nullable numeric | Python local results | Nonzero observations in the assigned group. | inference_pysceptre.py |
-| Python result metrics | n_nonzero_cntrl | nullable numeric | Python local results | Nonzero observations in the comparison group. | inference_pysceptre.py |
-| Python result metrics | n_cells_target | integer | Python local results | Assigned cells for this element or guide. | inference_pysceptre.py |
-| Python result metrics | pass_qc | boolean | Python local results | Whether the pair passed QC. | inference_pysceptre.py |
-| Python result metrics | test_status | string | Python local results | Outcome or reason the pair was skipped. | inference_pysceptre.py |
-| Python result metrics | negLog10p | float | Annotated Python tables | Negative base-ten logarithm of the clipped p-value in annotated tables. | analysis_output_formatting.py |
+| R SCEPTRE result metrics | fold_change | float | R SCEPTRE task tables | Estimated fold change. | inference_sceptre.R |
+| R SCEPTRE result metrics | se_fold_change | float | R SCEPTRE task tables | Standard error of the fold change. | inference_sceptre.R |
+| R SCEPTRE result metrics | log2_fc | float | R SCEPTRE task tables | Base-two logarithm of the fold change. | inference_sceptre.R |
+| R SCEPTRE result metrics | p_value | float | R SCEPTRE task tables | Raw p-value. | inference_sceptre.R |
+| R SCEPTRE result metrics | q_value | float | R SCEPTRE task tables | Adjusted p-value. | merge_sceptre_chunk_results.py |

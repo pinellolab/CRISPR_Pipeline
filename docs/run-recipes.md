@@ -128,6 +128,6 @@ Put assay-specific settings in a reviewed dataset config or params file rather t
 | Dual-guide | `DUAL_GUIDE=true`, guide pairs and non-targeting controls represented in metadata; inspect the post-collapse cell count. |
 | Base editing | `is_BaseEditing=true` and, for the streaming mapper, `BASEEDITING_method='flash'`; inspect guide length/tolerance/orientation against reads. |
 | Low MOI | `Multiplicity_of_infection='low'`; verify non-targeting controls exist for the default control-anchored contrast. |
-| Guide calling | The default `GUIDE_ASSIGNMENT_method='sceptre'` uses R SCEPTRE. CLEANSER uses the configured capture method. The [experimental Python option](inference.md#pysceptre-inference_methodpysceptre) is independent of the inference method. |
+| Guide calling | The default `GUIDE_ASSIGNMENT_method='sceptre'` uses R SCEPTRE. CLEANSER uses the configured capture method. The [inference method](inference.md) is configured separately. |
 
 All options and defaults are in the [configuration guide](configuration.md). Record scientific and computational choices in the run's resolved configuration.

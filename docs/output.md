@@ -162,7 +162,6 @@ in the analysis directory.
 
 | Method | Additional publication behavior under the root configuration |
 |---|---|
-| `pysceptre` (experimental) | See `inference/pysceptre_inference/` and the two `inference/pysceptre_per_*_output.tsv.gz` tables. The task passes its H5MU downstream without publishing it. [Output fields](inference.md) |
 | `sceptre` or `sceptre,perturbo` | The merged H5MU and method tables are task outputs used downstream. The root configuration does not publish them as a standalone set. |
 | `perturbo` | The process publishes `perturbo_local_analysis_per_*_output.tsv.gz` and `perturbo_global_analysis_per_*_output.<ext>`. Its H5MU is optional and `INFERENCE_PERTURBO_WRITE_MUDATA` defaults to `false`. |
 

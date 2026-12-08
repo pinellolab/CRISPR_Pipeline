@@ -1,5 +1,4 @@
-# CPU test environment, Python 3.12. Keep the Python SCEPTRE pin in sync
-# with modules/local/guide_assignment_pysceptre/environment.yml.
+# CPU regression dependencies for Python 3.12. R and Matrix are installed separately.
 pytest==8.4.2
 mkdocs==1.6.1
 numpy==2.2.6
@@ -12,7 +11,6 @@ zarr==2.18.7
 scanpy==1.11.5
 matplotlib==3.11.2
 threadpoolctl==3.8.0
-pysceptre @ git+https://github.com/broadinstitute/pysceptre@7adaa9f5fda12e0cf87df972c8fe73b73ef13e7d
 pyarrow==26.0.1
 polars==2.2.0
 gtfparse==3.0.5

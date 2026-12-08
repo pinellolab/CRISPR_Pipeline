@@ -5,7 +5,6 @@ include { prepare_guide_inference as prepare_global_guide_inference } from '../.
 include { prepare_all_guide_inference } from '../../../modules/local/prepare_all_guide_inference'
 include { prepare_user_guide_inference } from '../../../modules/local/prepare_user_guide_inference'
 include { inference_sceptre } from '../../../modules/local/inference_sceptre'
-include { inference_pysceptre } from '../../../modules/local/inference_pysceptre'
 include { sceptre_chunk_prepare } from '../../../modules/local/sceptre_chunk_prepare'
 include { sceptre_chunk_merge } from '../../../modules/local/sceptre_chunk_merge'
 include { inference_perturbo } from '../../../modules/local/inference_perturbo'
@@ -135,15 +134,6 @@ workflow inference_pipeline {
         )
         FinalInference = TestResults.inference_mudata
     }
-    else if (params.INFERENCE_method == "pysceptre"){
-        log.warn('Inference with pysceptre is experimental. The default uses R SCEPTRE and PerTurbo.')
-        ModeJson = resolve_inference_mode(mudata_input, resolution_setting, resolution_moi, resolution_perturbo_pool, resolution_sceptre_group)
-        mode = ModeJson.json.map(modeFromJson).first()
-        mode.subscribe { resolved -> log.info(resolved.log_line) }
-        calibration_output = calibration_placeholder
-        TestResults = inference_pysceptre(mudata_input, ModeJson.json)
-        FinalInference = TestResults.inference_mudata
-    }
     else if (params.INFERENCE_method == "perturbo"){
         mode = resolve_inference_mode(mudata_input, resolution_setting, resolution_moi, resolution_perturbo_pool, resolution_sceptre_group)
             .json.map(modeFromJson).first()
@@ -269,7 +259,7 @@ workflow inference_pipeline {
             calibration_output = calibration_placeholder
         }
     } else {
-        error("Invalid INFERENCE_method: ${params.INFERENCE_method}. Valid options: sceptre, perturbo, pysceptre, sceptre,perturbo, default")
+        error("Invalid INFERENCE_method: ${params.INFERENCE_method}. Valid options: sceptre, perturbo, sceptre,perturbo, default")
     }
 
     emit:
