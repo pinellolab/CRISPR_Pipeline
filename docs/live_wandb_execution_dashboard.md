@@ -93,8 +93,10 @@ always attempted using its own per-file allowance
 their budget, the most recent successful live view remains visible until the
 reserved final update replaces it.
 
-Nextflow appends completed tasks to `trace.tsv`; therefore the monitor also
-reads bounded `TaskHandler` records from the Nextflow log to display submitted
+The wrapper collects the Nextflow trace in `$WANDB_STATE_DIR/nextflow_trace.tsv`
+(the default state directory is `.wandb_telemetry/<run-id>/` under the launch
+directory). The bundled observer writes `pipeline_dashboard/.live/nextflow_trace.tsv`.
+The wrapper monitor also reads bounded `TaskHandler` records from the Nextflow log to display submitted
 and running tasks before they complete. A red failure-evidence panel is shown
 only for a failed/aborted trace task or an explicit pipeline-error marker.
 Routine debug fields such as `error: -` do not trigger it.
