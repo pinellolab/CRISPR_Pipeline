@@ -18,6 +18,7 @@ from render_slurm_config import CONTAINER_BLOCK, PARAM_BLOCK, assignments
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 DEST = ROOT / "build" / "docs-site"
+PAGES_URL = "https://pinellolab.github.io/CRISPR_Pipeline/"
 
 PAGES = (
     "temporary-benchmarks.md",
@@ -188,17 +189,44 @@ def render_configuration():
         if page.count(marker) != 1:
             raise ValueError(f"Expected one {marker} in configuration.md")
         tables = "\n\n".join(f"### {title}\n\n{render_parameter_table(rows, specs)}" for title, rows in groups)
-        page = page.replace(marker, tables)
+        # The source-only link on GitHub is replaced by the generated table here.
+        link = f"[View the full table of {label.lower()} settings on the website]({PAGES_URL}configuration/#{label.lower()}-settings)."
+        page = page.replace(link + "\n\n", "").replace(marker, tables)
     return page
+
+
+def site_markdown(text):
+    """Keep GitHub links usable but serve local files in a site preview."""
+    text = text.replace(f"]({PAGES_URL}downloadable-examples/", "](downloadable-examples/")
+    text = re.sub(r"\]\((downloadable-examples/[\w-]+/)[)]", r"](\1README.md)", text)
+    return text.replace(f'href="{PAGES_URL}temporary-dashboards-', 'href="../temporary-dashboards-')
+
+
+def write_redirects():
+    """Preserve old flat HTML addresses after switching to directory URLs."""
+    targets = {Path(name).stem: Path(name).stem for name in PAGES}
+    targets.update(parameters="configuration", parameters_nfcore_style="configuration")
+    for old, new in targets.items():
+        target = f"{new}/"
+        (DEST / f"{old}.html").write_text(
+            '<!doctype html><html lang="en"><meta charset="utf-8">\n'
+            '<title>CRISPR Pipeline documentation</title>\n'
+            f'<script>location.replace("{target}" + location.search + location.hash)</script>\n'
+            f'<noscript><meta http-equiv="refresh" content="0; url={target}"></noscript>\n'
+            f'<a href="{target}">Open the current documentation</a></html>\n'
+        )
 
 
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     for name in PAGES:
-        if name != "configuration.md":
-            shutil.copyfile(DOCS / name, DEST / name)
-    (DEST / "configuration.md").write_text(render_configuration())
-    shutil.copyfile(DOCS / "website" / "index.md", DEST / "index.md")
+        page = render_configuration() if name == "configuration.md" else (DOCS / name).read_text()
+        (DEST / name).write_text(site_markdown(page))
+    home = (DOCS / "website" / "index.md").read_text()
+    (DEST / "index.md").write_text(home.replace("](../", "]("))
+    write_redirects()
+    (DEST / "js").mkdir(exist_ok=True)
+    shutil.copyfile(DOCS / "website" / "diagrams.js", DEST / "js" / "diagrams.js")
     styles = DEST / "stylesheets"
     styles.mkdir(exist_ok=True)
     shutil.copyfile(DOCS / "website" / "site.css", styles / "site.css")

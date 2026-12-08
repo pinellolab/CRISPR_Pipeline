@@ -1,4 +1,4 @@
-# nf-core/crispr: Output
+# Output files
 
 ## Introduction
 
@@ -6,7 +6,7 @@ This document describes the output produced by the pipeline.
 
 All paths are relative to the directory supplied with `--outdir`.
 
-## IGVF upload layout (opt-in)
+## IGVF upload layout
 
 `OUTPUT_IGVF_PACKAGE=true` is the default for a complete `ANALYSIS_mode=full`
 run with `INFERENCE_method=default`.

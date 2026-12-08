@@ -1,6 +1,6 @@
 # CRISPR Pipeline examples
 
-These inputs and overlays target **v1.1.0**. See the
+The examples are distributed with `main` and as ZIP files on the website. The older `v1.1.0` tag predates this directory. See the
 [website's examples guide](https://pinellolab.github.io/CRISPR_Pipeline/examples/)
 for downloads and launch instructions.
 

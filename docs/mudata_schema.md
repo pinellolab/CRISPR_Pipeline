@@ -2,7 +2,7 @@
 
 The final `pipeline_outputs/inference_mudata.h5mu` is a MuData object whose rows are retained cell barcodes and whose principal modalities are `gene` and `guide`. A third `hashing` modality is present when data hashing is enabled. RNA and guide `.X` matrices contain raw UMI counts; the binary guide calls used for inference are stored separately in `guide.layers['guide_assignment']`.
 
-The canonical multi-tab field dictionary is also available as a [Google Sheet](https://docs.google.com/spreadsheets/d/1hwGyxCtwwgnpzEgdt7BlkK1tuJ22BPMpY-BEtCpTKm0/edit). The checked-in source for both representations is [`mudata_schema_catalog.tsv`](mudata_schema_catalog.tsv). Regenerate this page with `python3 bin/render_mudata_schema_docs.py`.
+Download the [complete field dictionary](mudata_schema_catalog.tsv) as a tab-separated file. The `sheet` column identifies each section. This page is generated from the same file with `python3 bin/render_mudata_schema_docs.py`.
 
 ## Scope and stability
 

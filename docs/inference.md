@@ -124,6 +124,9 @@ perturbation eligibility. Raw counts and assignment layers remain unchanged.
 
 ## pysceptre (`INFERENCE_method='pysceptre'`)
 
+**Version requirement.** The pysceptre options for assignment and inference
+were added to `main` after `v1.1.0`. They are unavailable in that tag.
+
 `pysceptre` runs the Python port of SCEPTRE (`bin/inference_pysceptre.py`) on the predefined-pairs or cis pair universe, using the same `mudata_inference_input.h5mu` and `inference_mode.json` (MOI, control group) as the R SCEPTRE and PerTurbo branches; the NTC calibration subworkflow and the IGVF export package are not available for this method (both require `INFERENCE_method` `default` or `sceptre,perturbo`). Per-element tests use the union of a target's guides' assigned cells; `INFERENCE_PYSCEPTRE_per_guide=true` (default) additionally tests each targeting guide on its own cells as a singleton target. A matched calibration pass regroups non-targeting guides into synthetic targets (`INFERENCE_PYSCEPTRE_calibration_group_size` guides per group, `INFERENCE_PYSCEPTRE_calibration_groups_per_gene` groups per tested response gene) and reports them under `pysceptre_inference/calibration_summary.tsv`. It reuses `INFERENCE_SCEPTRE_side` and `INFERENCE_SCEPTRE_resampling_approximation` from the R SCEPTRE settings above rather than duplicating them.
 
 

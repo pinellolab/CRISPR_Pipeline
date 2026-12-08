@@ -1,16 +1,110 @@
-"""Fast, dependency-free contract checks for the generated documentation site."""
+"""Documentation contracts, including an optional full MkDocs link check."""
 
 import csv
 from collections import Counter
+from html.parser import HTMLParser
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
 from zipfile import ZipFile
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PAGES_URL = "https://pinellolab.github.io/CRISPR_Pipeline/"
+
+
+def markdown_links():
+    """Inspect links and images as served from their actual locations on GitHub."""
+    sources = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "examples").rglob("*.md")]
+    fences = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$", re.M | re.S)
+    targets = re.compile(r"""\]\(\s*<?([^\s)>]+)|(?:href|src)=["']([^"']+)["']""")
+    for source in sources:
+        for markdown, html in targets.findall(fences.sub("", source.read_text())):
+            yield source, markdown or html
+
+
+def test_github_markdown_links():
+    broken = []
+    for source, link in markdown_links():
+        url = urlsplit(link)
+        if url.scheme or url.netloc or not url.path:
+            continue
+        path = unquote(url.path)
+        target = (ROOT / path.lstrip("/") if path.startswith("/") else source.parent / path).resolve()
+        if not target.is_relative_to(ROOT) or not target.exists():
+            broken.append(f"{source.relative_to(ROOT)} -> {link}")
+    assert not broken, "\n".join(broken)
+
+
+class PageLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = set()
+        self.anchors = set()
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if value and name in ("href", "src", "action"):
+                self.links.add(value)
+            if name == "id" or (tag == "a" and name == "name"):
+                self.anchors.add(value)
+
+
+def test_rendered_site_links(tmp_path, monkeypatch):
+    pytest.importorskip("mkdocs")
+    monkeypatch.syspath_prepend(str(ROOT))
+    from scripts.install_temporary_benchmark_dashboards import FILES
+
+    # Deployment installs only these five files after MkDocs finishes.
+    site = tmp_path / "site"
+    later = {site / "temporary-dashboards-20261023" / name for name in FILES}
+    subprocess.run([sys.executable, "scripts/build_docs_site.py"], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, "-m", "mkdocs", "build", "--strict", "--site-dir", str(site)],
+                   cwd=ROOT, check=True)
+
+    pages = {}
+    for path in site.rglob("*.html"):
+        page = PageLinks()
+        page.feed(path.read_text())
+        pages[path] = page
+    assert site / "index.html" in pages
+    for old, dest in (("parameters", "configuration"), ("parameters_nfcore_style", "configuration"),
+                      ("filtering_workflow", "filtering_workflow"), ("usage", "usage")):
+        assert f"{dest}/" in pages[site / f"{old}.html"].links
+    assert "js/diagrams.js" in pages[site / "index.html"].links
+
+    # Also exercise absolute links from the README and other GitHub-only sources.
+    links = [(source.relative_to(ROOT), link) for source, link in markdown_links()
+             if link.startswith(PAGES_URL)]
+    for path, page in pages.items():
+        relative = path.relative_to(site)
+        base = urljoin(PAGES_URL, relative.as_posix())
+        links.extend((relative, urljoin(base, link)) for link in page.links)
+
+    broken = []
+    root = urlsplit(PAGES_URL)
+    for source, link in links:
+        url = urlsplit(link)
+        if url.netloc != root.netloc:
+            continue
+        if not url.path.startswith(root.path):
+            broken.append(f"{source} -> {link} leaves the project site")
+            continue
+        target = site / unquote(url.path.removeprefix(root.path)).lstrip("/")
+        if target in later:
+            continue
+        if target.is_dir():
+            target /= "index.html"
+        if not target.is_file():
+            broken.append(f"{source} -> {link} missing file")
+        elif url.fragment and target in pages and unquote(url.fragment) not in pages[target].anchors:
+            broken.append(f"{source} -> {link} missing anchor")
+    assert not broken, "\n".join(sorted(set(broken)))
 
 
 def test_site_sources_and_schema_reference():
