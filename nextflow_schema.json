@@ -1,8 +1,8 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://raw.githubusercontent.com/pinellolab/CRISPR_Pipeline/main/nextflow_schema.json",
-    "title": "CRISPR Pipeline parameters",
-    "description": "Pipeline parameters for single-cell Perturb-seq CRISPR screen processing, guide assignment, inference, and optional evaluation outputs.",
+    "title": "UniPerturb parameters",
+    "description": "UniPerturb is the official IGVF Perturb-seq pipeline.",
     "type": "object",
     "additionalProperties": true,
     "$defs": {

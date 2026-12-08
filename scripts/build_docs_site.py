@@ -245,7 +245,7 @@ def write_redirects():
         target = f"{new}/"
         (DEST / f"{old}.html").write_text(
             '<!doctype html><html lang="en"><meta charset="utf-8">\n'
-            '<title>CRISPR Pipeline documentation</title>\n'
+            '<title>UniPerturb documentation</title>\n'
             f'<script>location.replace("{target}" + location.search + location.hash)</script>\n'
             f'<noscript><meta http-equiv="refresh" content="0; url={target}"></noscript>\n'
             f'<a href="{target}">Open the current documentation</a></html>\n'

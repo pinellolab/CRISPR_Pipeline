@@ -30,6 +30,27 @@ def markdown_links():
             yield source, markdown or html
 
 
+def test_uniperturb_identity_and_stable_urls():
+    description = "UniPerturb is the official IGVF Perturb-seq pipeline."
+    repository = "https://github.com/pinellolab/CRISPR_Pipeline"
+    for name in ("README.md", "docs/website/index.md"):
+        page = (ROOT / name).read_text()
+        assert page.startswith("# UniPerturb\n") and description in page
+        assert repository in page and '="crispr-pipeline"' in page
+    config = (ROOT / "mkdocs.yml").read_text().splitlines()
+    assert "site_name: UniPerturb" in config
+    assert f"site_description: {description}" in config
+    assert f"site_url: {PAGES_URL}" in config and f"repo_url: {repository}" in config
+    manifest = (ROOT / "conf/provenance.config").read_text()
+    assert description in manifest and f"homePage = '{repository}'" in manifest
+    assert json.loads((ROOT / "nextflow_schema.json").read_text())["description"] == description
+    for name in ("email_template.html", "email_template.txt", "slackreport.json", "adaptivecard.json"):
+        template = (ROOT / "assets" / name).read_text()
+        assert "UniPerturb" in template and "nf-core/crispr" not in template
+        if name.startswith("email"):
+            assert repository in template and "cid:" not in template
+
+
 def test_github_markdown_links():
     broken = []
     for source, link in markdown_links():
@@ -72,9 +93,11 @@ def test_rendered_site_links(tmp_path, monkeypatch):
     pages = {}
     for path in site.rglob("*.html"):
         page = PageLinks()
-        page.feed(path.read_text())
+        html = path.read_text()
+        assert re.search(r"<title>[^<]*UniPerturb[^<]*</title>", html), path
+        page.feed(html)
         pages[path] = page
-    assert site / "index.html" in pages
+    assert {"uniperturb", "crispr-pipeline"} <= pages[site / "index.html"].anchors
     for old, dest in (("parameters", "configuration"), ("parameters_nfcore_style", "configuration"),
                       ("filtering_workflow", "filtering_workflow"), ("usage", "usage")):
         assert f"{dest}/" in pages[site / f"{old}.html"].links

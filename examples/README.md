@@ -1,4 +1,4 @@
-# CRISPR Pipeline examples
+# UniPerturb examples
 
 The examples are distributed with `main` and as ZIP files on the website. The older `v1.1.0` tag predates this directory. See the
 [website's examples guide](https://pinellolab.github.io/CRISPR_Pipeline/examples/)

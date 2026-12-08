@@ -1,6 +1,6 @@
 # Start here
 
-By default, CRISPR Pipeline stops at a checkpoint after mapping, quality control and guide assignment. A full run continues to inference with R SCEPTRE and PerTurbo by default. Start with a **modality-aware samplesheet**. The older nf-core `sample,fastq_1,fastq_2` format is incompatible. Read the [samplesheet contract](samplesheet.md) before launching.
+By default, UniPerturb stops at a checkpoint after mapping, quality control and guide assignment. A full run continues to inference with R SCEPTRE and PerTurbo by default. Start with a **modality-aware samplesheet**. The older nf-core `sample,fastq_1,fastq_2` format is incompatible. Read the [samplesheet contract](samplesheet.md) before launching.
 
 ## Prerequisites
 

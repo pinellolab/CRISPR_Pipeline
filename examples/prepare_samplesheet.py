@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resolve the paths in a versioned CRISPR Pipeline example samplesheet."""
+"""Resolve the paths in a versioned UniPerturb example samplesheet."""
 
 import argparse
 import csv

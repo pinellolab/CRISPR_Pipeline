@@ -1,4 +1,4 @@
-# CRISPR Pipeline live-dashboard plugin
+# UniPerturb live-dashboard plugin
 
 ## Summary
 
@@ -86,4 +86,4 @@ cache can resolve `nf-crispr-dashboard@0.1.2` before retiring the bundled instal
 
 ## License
 
-MIT, as specified in the CRISPR Pipeline repository's `LICENSE` file.
+MIT, as specified in the UniPerturb repository's `LICENSE` file.

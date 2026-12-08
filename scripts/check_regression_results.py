@@ -32,6 +32,13 @@ def check(paths):
                 tested.add(name)
     # These entry points must run even if discovery or selection changes.
     required = {
+        "test_uniperturb_identity_and_stable_urls",
+        "test_rendered_site_links",
+        "test_example_downloads_ignore_checkout_metadata",
+        "test_generated_catalogs_match_committed_files",
+        "test_pipeline_manifest_separates_version_commit_and_branch",
+        "test_published_analysis_table_columns",
+        "test_published_catalog_columns",
         "test_package_preserves_original_samplesheet[csv]",
         "test_package_preserves_original_samplesheet[tsv]",
         "test_package_preserves_original_samplesheet[direct-csv]",

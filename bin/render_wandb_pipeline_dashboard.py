@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render a self-contained, clickable CRISPR Pipeline execution dashboard."""
+"""Render a self-contained, clickable UniPerturb execution dashboard."""
 
 from __future__ import annotations
 
@@ -1657,7 +1657,7 @@ def render(args: argparse.Namespace) -> str:
     ) if trace_rows or not continuation else ""
     document = f'''<!doctype html>
 <html lang="en" data-dashboard="execution"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CRISPR Pipeline · {html.escape(args.run_name)}</title>
+<title>UniPerturb · {html.escape(args.run_name)}</title>
 <style>
 :root{{--bg:#f6f8fb;--panel:#ffffff;--panel2:#ffffff;--line:#d8e1ec;--text:#0f172a;--muted:#64748b;--cyan:#0f8fc5;--green:#16a36a;--red:#d1435b;--amber:#d68a00;--grey:#94a3b8}}
 *{{box-sizing:border-box}} body{{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,sans-serif}}
@@ -1680,7 +1680,7 @@ details.measurement-card{{border-color:var(--line);border-radius:12px;padding:0;
 .process-flow{{border:1px solid var(--line);background:#f8fafc;border-radius:12px;padding:14px;margin:18px 0}} .flow-steps{{display:flex;align-items:stretch;overflow-x:auto;gap:24px;padding:4px 2px}} .flow-step{{position:relative;flex:1 0 180px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}} .flow-step:not(:last-child):after{{content:'→';position:absolute;right:-18px;top:38%;color:#94a3b8;font-size:20px}} .flow-step strong,.flow-step span{{display:block}} .flow-step span{{color:var(--muted);font-size:11px;margin-top:5px}} .filter-chips{{display:flex;flex-wrap:wrap;gap:7px}} .filter-chips span{{background:#e0f2fe;color:#0c4a6e;border-radius:99px;padding:5px 9px;font-size:11px}} .flow-note{{margin-top:9px;font-size:12px}}
 @media(max-width:700px){{.shell{{padding:15px}}header{{display:block}}.live{{margin-top:12px;width:max-content}}details.measurement-card>summary{{grid-template-columns:auto 1fr}}.measurement-summary,.modality-chips{{grid-column:2;text-align:left;justify-content:flex-start}}.measurement-plots{{grid-template-columns:1fr}}}}
 </style></head><body><div class="shell">
-<header><div><span class="eyebrow">CRISPR Pipeline · execution dashboard</span><h1>{html.escape(args.run_name)}</h1><div class="run-id">{html.escape(args.run_id)}</div></div><div class="live {html.escape(args.status.lower())}"><i></i><span>{"READY FOR INFERENCE" if ready else html.escape(args.status.upper())}</span></div></header>
+<header><div><span class="eyebrow">UniPerturb · execution dashboard</span><h1>{html.escape(args.run_name)}</h1><div class="run-id">{html.escape(args.run_id)}</div></div><div class="live {html.escape(args.status.lower())}"><i></i><span>{"READY FOR INFERENCE" if ready else html.escape(args.status.upper())}</span></div></header>
 {continuation_content(continuation, cell_filter)}
 {family_tabs}
 {f'<div class="summary telemetry">{task_summary}{guide_card}</div>' if task_summary or guide_card else ""}

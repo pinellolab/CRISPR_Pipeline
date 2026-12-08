@@ -1,11 +1,11 @@
 #!/usr/bin/env nextflow
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    nf-core/crispr
+    UniPerturb
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    Github : https://github.com/nf-core/crispr
-    Website: https://nf-co.re/crispr
-    Slack  : https://nfcore.slack.com/channels/crispr
+    Github : https://github.com/pinellolab/CRISPR_Pipeline
+    Website: https://pinellolab.github.io/CRISPR_Pipeline/
+    Issues : https://github.com/pinellolab/CRISPR_Pipeline/issues
 ----------------------------------------------------------------------------------------
 */
 

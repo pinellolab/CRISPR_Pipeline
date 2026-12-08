@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish one self-contained CRISPR Pipeline execution dashboard to W&B."""
+"""Publish one self-contained UniPerturb execution dashboard to W&B."""
 
 from __future__ import annotations
 

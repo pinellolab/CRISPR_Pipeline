@@ -1,10 +1,14 @@
-# CRISPR Pipeline
+# UniPerturb
 
-The CRISPR Pipeline turns RNA, guide and optional hashtag reads from
+<span id="crispr-pipeline"></span>
+
+UniPerturb is the official IGVF Perturb-seq pipeline.
+It turns RNA, guide and optional hashtag reads from
 single-cell perturbation screens into quality-controlled count matrices and
 perturbation results. It records what changed at each stage, from SeqSpec
 validation and mapping through guide assignment and inference.
 
+The GitHub repository and documentation URLs still use `CRISPR_Pipeline`.
 This site follows [`main`](https://github.com/pinellolab/CRISPR_Pipeline/tree/main).
 For a new installation, [record the exact commit](../usage.md#install-and-check-the-launcher)
 and use the examples from that checkout. The older

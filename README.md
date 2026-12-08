@@ -1,11 +1,14 @@
-# CRISPR Pipeline
+# UniPerturb
 
-CRISPR Pipeline is a Nextflow workflow for turning raw single-cell CRISPR
+<a name="crispr-pipeline"></a>
+
+UniPerturb is the official IGVF Perturb-seq pipeline.
+This Nextflow workflow turns raw single-cell CRISPR
 screen reads into quality-controlled count matrices and perturbation results.
 It supports transcriptome-wide and targeted assays with RNA, guide RNA, and
 optional hashtag oligo (HTO) libraries.
 
-[![CRISPR Pipeline workflow, from sequencing and metadata to count matrices, quality control, inference, and reports](images/crispr_pipeline.png)](https://pinellolab.github.io/CRISPR_Pipeline/)
+[![UniPerturb workflow, from sequencing and metadata to count matrices, quality control, inference, and reports](images/crispr_pipeline.png)](https://pinellolab.github.io/CRISPR_Pipeline/)
 
 **[Documentation](https://pinellolab.github.io/CRISPR_Pipeline/)** ·
 **[Install and verify](https://pinellolab.github.io/CRISPR_Pipeline/usage/#install-and-check-the-launcher)**
@@ -16,6 +19,9 @@ predates the current example bundles and Nextflow startup fixes.
 
 By default, R SCEPTRE assigns guides and the pipeline stops at a checkpoint.
 Full runs continue to [inference with R SCEPTRE and PerTurbo](https://pinellolab.github.io/CRISPR_Pipeline/inference/).
+
+The repository and checkout directory retain the name `CRISPR_Pipeline` so
+existing links and installations keep working.
 
 ## What it does
 

@@ -608,7 +608,7 @@ def build_pipeline_qc_metrics_payload(
         {
             "schema_version": "1.0",
             "description": (
-                "CRISPR Pipeline QC metric catalog and observed run-level QC values. "
+                "UniPerturb QC metric catalog and observed run-level QC values. "
                 "The catalog describes metrics used in pipeline additional_qc outputs and dashboard QC cards."
             ),
             "dashboard_default_mode": bool(use_default),
