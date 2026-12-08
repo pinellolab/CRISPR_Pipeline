@@ -1,6 +1,9 @@
 # Gasperini at-scale K562 CRISPRi
 
-For CRISPR Pipeline **v1.1.0**. Based on the full-input November 2026
+These files are distributed with `main` and in the website ZIP. They were
+prepared for CRISPR Pipeline **v1.1.0**. Check the defaults for your checkout.
+
+Based on the full-input November 2026
 `rerun_paper_filters_20261123` analysis. The samplesheet covers 32 measurement
 sets and 388 RNA/guide rows. Guide coordinates are in hg38.
 

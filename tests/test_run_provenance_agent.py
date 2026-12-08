@@ -123,3 +123,17 @@ def test_prepare_rejects_source_that_does_not_match_commit(tmp_path):
 
     assert result.returncode == 2
     assert "executing source does not match commit" in result.stderr
+
+
+def test_detached_checkout_uses_repository_default_branch(tmp_path):
+    repo, source = make_repo(tmp_path)
+    git(repo, "checkout", "--detach", "HEAD")
+    output = tmp_path / "pipeline_info"
+    run(
+        "prepare", "--pipeline-repo", repo, "--source-dir", source,
+        "--output-dir", output, "--run-name", "detached",
+    )
+    manifest = SCRIPT.parents[1] / "conf/provenance.config"
+    for path in (manifest, output / "provenance.generated.config"):
+        assert "defaultBranch = 'main'" in path.read_text()
+    assert git(repo, "rev-parse", "--short=12", "HEAD") in (output / "provenance.generated.config").read_text()

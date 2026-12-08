@@ -27,7 +27,8 @@ nextflow -version
 nextflow config . -profile local -flat > /dev/null
 ```
 
-Save the commit printed by Git. To reproduce a run, use `git checkout --detach <commit>`
+Save the commit printed by Git. The manifest still reports `1.1.0` for
+post-tag changes on `main`, so that version number alone is ambiguous. To reproduce a run, use `git checkout --detach <commit>`
 in a clean clone before installing its [bundled plugin](plugin-installation.md).
 The installer should report a successful or existing installation, Nextflow
 should print 26.04.6 and the config check should exit successfully. This checks

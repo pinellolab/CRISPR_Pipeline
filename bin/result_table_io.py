@@ -61,7 +61,13 @@ def categoricalize_text_columns(frame):
         ):
             # AnnData/HDF5 cannot serialize a categorical whose levels use
             # pandas' nullable StringArray; object-backed levels are portable.
-            normalized[column] = series.astype(object).astype("category")
+            encoded = series.astype(object).astype("category")
+            # Arrow requires one physical type per dictionary. Mixed labels
+            # such as "chr8", 8 and "8" need a common text representation.
+            # Keep nulls distinct from empty strings in the Parquet file.
+            if encoded.cat.categories.inferred_type in ("mixed", "mixed-integer"):
+                encoded = series.astype("string").astype(object).astype("category")
+            normalized[column] = encoded
     return normalized
 
 

@@ -32,3 +32,22 @@ def test_parquet_result_tables_store_all_text_columns_as_categoricals(tmp_path):
     observed = read_result_table(output)
     assert observed["guide_id"].dtype.name == "category"
     assert observed["gene_id"].dtype.name == "category"
+
+
+@pytest.mark.parametrize("dtype", ["object", "category"])
+def test_mixed_labels_round_trip_without_changing_nulls_or_numbers(tmp_path, dtype):
+    pytest.importorskip("pyarrow")
+    frame = pd.DataFrame({
+        "label": pd.Series(["chr8", 8, None, "8", ""], dtype=dtype),
+        "count": [1, 2, 3, 4, 5],
+    })
+    original = frame.copy()
+    path = tmp_path / "mixed.parquet"
+    write_result_table(frame, path)
+    observed = read_result_table(path)
+
+    pd.testing.assert_frame_equal(frame, original)
+    assert observed.label.dtype.name == "category"
+    assert observed.label.dropna().tolist() == ["chr8", "8", "8", ""]
+    assert observed.label.isna().tolist() == [False, False, True, False, False]
+    pd.testing.assert_series_equal(observed["count"], frame["count"])

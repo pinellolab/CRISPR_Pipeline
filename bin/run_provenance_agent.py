@@ -143,7 +143,7 @@ def write_generated_config(
 manifest {{
     name = 'pinellolab/CRISPR_Pipeline'
     homePage = '{safe_config_string(repository_url)}'
-    defaultBranch = '{safe_config_string(branch or "dev")}'
+    defaultBranch = '{safe_config_string(branch or "main")}'
     version = '{commit[:12]}'
     description = '{safe_config_string(description)}'
 }}

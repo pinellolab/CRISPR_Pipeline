@@ -6,7 +6,9 @@ commit `4aa7cc6`. Gary Hon uses
 `garyhondataset_dashboard_calibration_20261022_01`; HuangFu uses
 `huangfu_dashboard_calib_plugin_20261022_04`. The complete Gary Hon result
 package, including its interactive dashboard, MuData, tables, QC, and
-provenance, is [available on Synapse](https://www.synapse.org/Synapse:syn78349990).
+provenance, is [hosted on Synapse](https://www.synapse.org/Synapse:syn78349990).
+The package requires permission to read. The figures below and the
+[temporary dashboard snapshots](temporary-benchmarks.md) are publicly accessible.
 The exact run configuration matters when interpreting a plot.
 
 ## Where to look in a completed run
@@ -75,7 +77,7 @@ Source:
 
 ## Interactive dashboard
 
-The bundled [Gary Hon full result package](https://www.synapse.org/Synapse:syn78349990)
+If you have access, the [Gary Hon full result package](https://www.synapse.org/Synapse:syn78349990)
 contains `dashboard/pipeline_dashboard.tar.gz`. Download and unpack it, then
 open `pipeline_dashboard/dashboard.html` in a browser. In this run the archive
 contains that compatibility filename, whose SHA-256 matches the local

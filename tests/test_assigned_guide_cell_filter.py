@@ -333,7 +333,7 @@ def test_the_two_sides_agree_on_which_terms_sceptre_fits():
 
     all_names = [c.name for c in CANONICAL_COVARIATES]
     assert sceptre_formula_terms(all_names) == [
-        "log(total_guide_umis)",
+        "log(pmax(total_guide_umis, 1))",
         "log(total_gene_umis)",
         "log(num_expressed_genes)",
         "batch",
@@ -342,6 +342,7 @@ def test_the_two_sides_agree_on_which_terms_sceptre_fits():
     assert sceptre_formula_terms(["batch"]) == ["batch"]
 
     source = (BIN_DIR / "inference_sceptre.R").read_text()
+    assert 'if (covariate == "total_guide_umis") sprintf("log(pmax(%s, 1))", covariate)' in source
     counts = [c.name for c in CANONICAL_COVARIATES if c.kind == "count"]
     categorical = [c.name for c in CANONICAL_COVARIATES if c.kind == "categorical"]
     assert (
