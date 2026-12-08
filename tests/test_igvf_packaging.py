@@ -1,5 +1,6 @@
 """Exercise only the packaging entry point on local placeholder files."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -40,7 +41,19 @@ def test_package_preserves_original_samplesheet(tmp_path, output_name, extension
         folder.mkdir(parents=True)
     sheet = info / f"original_samplesheet.{extension}"
     sheet.write_text("sample,value\n" if extension == "csv" else "sample\tvalue\n")
-    (info / "pipeline_manifest.config").write_text("name = 'fixture'\n")
+    manifest = "name = 'fixture'\nversion = 'abcdefabcdef'\ndefaultBranch = 'main'\n"
+    commit = "abcdef" * 6 + "abcd"
+    expected = ("unavailable", "unavailable", "unavailable")
+    if output_name == "pipeline_outputs":
+        manifest += f"// full_commit = '{commit}'\n"
+        expected = ("unavailable", commit, "unavailable")
+        if extension == "csv":
+            manifest += "// pipeline_version = '2.4.1-rc1'\n// pipeline_branch = 'release/example'\n"
+            expected = ("2.4.1-rc1", commit, "release/example")
+    elif extension == "csv":
+        # Some historical manifests wrote a version in place of a missing commit.
+        manifest += "// full_commit = '1.2.3'\n"
+    (info / "pipeline_manifest.config").write_text(manifest)
     (info / "params_fixture.json").write_text("{}")
     (info / "nextflow.config").touch()
     (info / "nextflow.log").touch()
@@ -95,4 +108,62 @@ def test_package_preserves_original_samplesheet(tmp_path, output_name, extension
     assert result.returncode == 0, result.stdout + result.stderr
     assert (upload / f"samplesheet.{extension}").samefile(sheet)
     assert (upload / "inference_mudata.h5mu").samefile(mudata)
-    assert (upload / "full_run_config.json").is_file()
+    record = json.loads((upload / "full_run_config.json").read_text())
+    assert record["source_manifest"] == manifest
+    assert (record["pipeline_version"], record["pipeline_commit"], record["pipeline_branch"]) == expected
+
+
+@pytest.mark.skipif(not shutil.which("nextflow"), reason="Nextflow is not installed")
+def test_pipeline_manifest_separates_version_commit_and_branch(tmp_path):
+    """Call the real completion writer without starting any analysis processes."""
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    (checkout / "conf").mkdir()
+    (checkout / "conf/provenance.config").write_text("manifest {\n    version = '7.4.2'\n}\n")
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", checkout, *args], text=True).strip()
+
+    git("init", "-q", "-b", "fixture")
+    git("add", "conf/provenance.config")
+    git("-c", "user.email=fixture@example.org", "-c", "user.name=Test",
+        "commit", "-q", "-m", "Fixture")
+    sha = git("rev-parse", "HEAD")
+    detached = tmp_path / "detached"
+    git("worktree", "add", "-q", "--detach", str(detached), "HEAD")
+    # An unpacked archive inside another checkout must not inherit its parent's Git state.
+    (checkout / "archive").mkdir()
+    script = tmp_path / "identity.nf"
+    module = ROOT / "subworkflows/local/utils_nfcore_crispr_pipeline"
+    script.write_text(
+        f"include {{ pipelineSourceIdentity; writePipelineManifest }} from '{module}'\n"
+        """workflow {
+    def checked = pipelineSourceIdentity('checkout', null)
+    def detached = pipelineSourceIdentity('detached', null)
+    def archive = pipelineSourceIdentity('checkout/archive', '1.2.3')
+    workflow.onComplete {
+        writePipelineManifest('checked-run', checked)
+        writePipelineManifest('detached-run', detached)
+        writePipelineManifest('archive-run', archive)
+    }
+}
+"""
+    )
+    config = tmp_path / "identity.config"
+    config.write_text("manifest.version = 'abcdefabcdef'\nmanifest.defaultBranch = 'main'\n")
+    result = subprocess.run(
+        ["nextflow", "-C", config, "run", script], cwd=tmp_path, timeout=120,
+        capture_output=True, text=True,
+        env=dict(os.environ, NXF_SYNTAX_PARSER="v1", NXF_OFFLINE="true", NXF_ANSI_LOG="false"),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    for label, version, revision, branch in [
+        ("checked", "7.4.2", sha, "fixture"),
+        ("detached", "7.4.2", sha, "unavailable"),
+        ("archive", "unavailable", "unavailable", "unavailable"),
+    ]:
+        text = (tmp_path / f"{label}-run/pipeline_info/pipeline_manifest.config").read_text()
+        assert f"// pipeline_version = '{version}'" in text
+        assert f"// full_commit = '{revision}'" in text
+        assert f"// pipeline_branch = '{branch}'" in text
+        assert f"    version = '{revision[:12]}'" in text

@@ -44,8 +44,8 @@ On a fresh successful full run with both export options enabled,
 embedded figures), `inference_mudata.h5mu`, four local/global per-element/per-guide
 `*_output.tsv` tables, `nextflow.log`, the original samplesheet
 (`samplesheet.csv` or `samplesheet.tsv`, preserving its format),
-`full_run_config.json` (resolved parameters, Nextflow version, pipeline Git
-commit/branch, command and source manifest), and `pipeline_qc_metrics.json`.
+`full_run_config.json` (resolved parameters, Nextflow version, declared pipeline
+version, Git commit and branch, command and source manifest), and `pipeline_qc_metrics.json`.
 The packager checks provenance records in subdirectories of `pipeline_info/`
 and embeds matching config sources if their SHA-256 still matches. It redacts
 some credential settings in these sources. The copied Nextflow config, resolved
@@ -264,6 +264,22 @@ step, so some records only exist in the parent run.
 - The software version collection uses `nf_core_pipeline_software_versions.yml`.
   The optional email reporting path can add `pipeline_report.html` and
   `pipeline_report.txt`.
+
+For a reproducible citation, record the full Git revision as well as the
+declared software version. The run manifest and packaged `full_run_config.json`
+distinguish these fields.
+
+| Run manifest | Packaged JSON | Meaning |
+|---|---|---|
+| `pipeline_version` | `pipeline_version` | Version declared in `conf/provenance.config`. Several commits can share this version. |
+| `full_commit` | `pipeline_commit` | Full Git hash. The legacy manifest `version` field keeps the shortened hash for compatibility. |
+| `pipeline_branch` | `pipeline_branch` | Checked-out Git branch. A detached checkout has no current branch. |
+
+Missing values appear as `unavailable`. Repackaging reads the original run
+manifest and leaves unknown values unresolved. Older manifests may contain only
+a short hash in `version` and a default branch in `defaultBranch`. Neither
+identifies the release version or proves which branch was checked out.
+The original manifest remains available under `source_manifest`.
 
 The root configuration disables Nextflow's own trace, report and timeline by
 default. It does not request a DAG. A site config or explicit reporting flags
