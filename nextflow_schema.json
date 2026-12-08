@@ -508,7 +508,7 @@
                         "cleanser",
                         "pysceptre"
                     ],
-                    "description": "Method used to assign guide RNAs to cells."
+                    "description": "Guide assignment uses R SCEPTRE by default. The pysceptre option is experimental and independent of inference."
                 },
                 "GUIDE_ASSIGNMENT_capture_method": {
                     "type": "string",
@@ -620,8 +620,8 @@
                         "pysceptre",
                         "sceptre,perturbo"
                     ],
-                    "description": "Inference method to run.",
-                    "help_text": "default runs local SCEPTRE, local PerTurbo, global PerTurbo, and writes the merged local/global output tables. sceptre runs SCEPTRE only. perturbo runs PerTurbo only. pysceptre runs the Python port of SCEPTRE only. sceptre,perturbo runs both methods on the same cis pair set."
+                    "description": "Full runs use R SCEPTRE and PerTurbo by default. The pysceptre option is experimental.",
+                    "help_text": "default runs local R SCEPTRE, local PerTurbo, global PerTurbo, and writes the merged local/global output tables. sceptre runs R SCEPTRE only. perturbo runs PerTurbo only. pysceptre runs experimental Python inference only. Direct MuData inference and checkpoint continuation require default inference and pairing. sceptre,perturbo runs both methods on the same cis pair set."
                 },
                 "INFERENCE_COV_MITOCHONDRIAL": {"type": "boolean", "default": false, "description": "Optionally condition both inference methods on the pre-feature-filter mitochondrial fraction."},
                 "INFERENCE_COV_BATCH": {"type": "boolean", "default": true, "description": "Condition both methods on measurement-set batch; set false only after considering confounding."},

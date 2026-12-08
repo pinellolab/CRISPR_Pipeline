@@ -325,6 +325,24 @@ def test_r_schema_guide_columns_in_order(run_dir):
     assert len(per_guide) > 0
 
 
+def test_summary_separates_tested_guides_from_reported_pairs(run_dir):
+    summary = pd.read_csv(
+        run_dir / "pysceptre_inference" / "inference_summary.tsv", sep="\t"
+    ).iloc[0]
+    assert summary["n_guide_pairs"] == 90
+    assert summary["n_guides_tested"] == 84
+
+
+def test_count_tested_guides_ignores_invalid_pairs_and_counts_each_guide_once():
+    rows = pd.DataFrame({
+        "guide_id": ["a", "a", "a", "b", "c", "d", "e", "f", "g", None],
+        "p_value": [0.0, 0.5, np.nan, 1.0, np.nan, np.inf, -np.inf, -0.1, 1.1, 0.2],
+    })
+    assert ip._count_tested_guides(rows) == 2
+    assert ip._count_tested_guides(rows.iloc[4:]) == 0
+    assert ip._count_tested_guides(rows.iloc[:0]) == 0
+
+
 def test_calibration_summary_is_approximately_uniform(run_dir):
     summary = pd.read_csv(
         run_dir / "pysceptre_inference" / "calibration_summary.tsv", sep="\t"
@@ -537,6 +555,8 @@ def test_all_files_written_when_no_pair_passes_qc(no_qc_pass_run):
     )
     assert list(per_guide_output.columns) == ip.GUIDE_R_COLUMNS + ip.GUIDE_EXTRA_COLUMNS
     assert len(per_guide_output) == 0
+    summary = pd.read_csv(outdir / "inference_summary.tsv", sep="\t").iloc[0]
+    assert summary["n_guides_tested"] == summary["n_guide_pairs"] == 0
 
 
 # --- gene id version normalisation ------------------------------------------
@@ -1470,6 +1490,12 @@ def test_multi_gene_guide_has_one_row_per_guide_gene_pair(multi_gene_run):
         assert pd.isna(by_gene.loc[MULTI_GENE_ABSENT, "p_value"])
     tested = per_guide.dropna(subset=["p_value"])
     np.testing.assert_allclose(tested["q_value"], _bh(tested["p_value"]))
+    summary = pd.read_csv(
+        multi_gene_run / "pysceptre_inference" / "inference_summary.tsv", sep="\t"
+    ).iloc[0]
+    assert summary["n_guide_pairs"] == n_guide_pairs
+    assert summary["n_guides_tested"] == tested["guide_id"].nunique()
+    assert 0 < summary["n_guides_tested"] < per_guide["guide_id"].nunique()
 
 
 def test_multi_gene_outputs_agree_with_each_other(multi_gene_run):

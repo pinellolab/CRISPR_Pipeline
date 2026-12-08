@@ -136,6 +136,7 @@ workflow inference_pipeline {
         FinalInference = TestResults.inference_mudata
     }
     else if (params.INFERENCE_method == "pysceptre"){
+        log.warn('Inference with pysceptre is experimental. The default uses R SCEPTRE and PerTurbo.')
         ModeJson = resolve_inference_mode(mudata_input, resolution_setting, resolution_moi, resolution_perturbo_pool, resolution_sceptre_group)
         mode = ModeJson.json.map(modeFromJson).first()
         mode.subscribe { resolved -> log.info(resolved.log_line) }

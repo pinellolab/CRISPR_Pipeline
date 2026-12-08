@@ -40,6 +40,7 @@ workflow guide_assignment_pipeline {
         Mudata_concat = mudata_concat(guide_assignment_collected, (params.ENABLE_POSTCONCAT_EMBEDDING_QC ? 0 : params.QC_min_cells_per_gene), params.QC_require_assigned_guide, params.DUAL_GUIDE)
     }
     else if (params.GUIDE_ASSIGNMENT_method == "pysceptre") {
+        log.warn('Guide assignment with pysceptre is experimental. The default uses R SCEPTRE.')
         // pysceptre's mixture model conditions on covariates (batch by
         // default), so it runs once on the whole-run MuData rather than on
         // a per-measurement-set split of it.

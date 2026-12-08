@@ -12,7 +12,12 @@ optional hashtag oligo (HTO) libraries.
 
 The website and downloadable examples follow `main`. Record the commit with
 `git rev-parse HEAD` when sharing results. The [v1.1.0 tag](https://github.com/pinellolab/CRISPR_Pipeline/tree/v1.1.0)
-predates the current example bundles, pysceptre support and Nextflow startup fixes.
+predates the current example bundles, experimental pysceptre support and Nextflow startup fixes.
+
+**Recommended for new users.** Keep R SCEPTRE for guide assignment and the
+default inference setting for full runs. This runs R SCEPTRE and PerTurbo.
+The [Python alternative](https://pinellolab.github.io/CRISPR_Pipeline/inference/#pysceptre-inference_methodpysceptre)
+is experimental. Assignment and inference are separate opt-ins.
 
 ## What it does
 

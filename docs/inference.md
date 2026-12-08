@@ -1,6 +1,6 @@
 # Inference, covariates, and calibration
 
-The default inference runs local/cis SCEPTRE, local/cis PerTurbo and global/trans PerTurbo from the same final raw-count, guide-assigned MuData. The current PerTurbo local path passes explicit `--pairs-to-test`; the global path tests its full configured universe. A pair absent from local results may have been excluded by distance, missing guide/element metadata, gene filtering, or insufficient supporting cells—it is not automatically a negative result.
+The default inference runs local/cis R SCEPTRE, local/cis PerTurbo and global/trans PerTurbo from the same final raw-count, guide-assigned MuData. The current PerTurbo local path passes explicit `--pairs-to-test`; the global path tests its full configured universe. A pair absent from local results may have been excluded by distance, missing guide/element metadata, gene filtering, or insufficient supporting cells—it is not automatically a negative result.
 
 `INFERENCE_target_guide_pairing_strategy` selects the local candidate pairs; `INFERENCE_max_target_distance_bp` defaults to 1 Mb. `QC_min_cells_per_gene` is a **fraction** of retained cells (default 0.05), not a count, and acts after cell QC. `QC_target_gene_rescue` can retain sufficiently observed intended target genes under explicit support thresholds. Changes to these settings change the tested universe and FDR family; record them before comparing methods or published results.
 
@@ -124,13 +124,33 @@ perturbation eligibility. Raw counts and assignment layers remain unchanged.
 
 ## pysceptre (`INFERENCE_method='pysceptre'`)
 
-**Version requirement.** The pysceptre options for assignment and inference
-were added to `main` after `v1.1.0`. They are unavailable in that tag.
+**Experimental.** Both Python options were added after `v1.1.0`. For a standard
+run, keep `GUIDE_ASSIGNMENT_method='sceptre'` and `INFERENCE_method='default'`.
+The first uses R SCEPTRE. The second runs local R SCEPTRE and local and global
+PerTurbo when inference is enabled. The default checkpoint stops before inference.
 
-`pysceptre` runs the Python port of SCEPTRE (`bin/inference_pysceptre.py`) on the predefined-pairs or cis pair universe, using the same `mudata_inference_input.h5mu` and `inference_mode.json` (MOI, control group) as the R SCEPTRE and PerTurbo branches; the NTC calibration subworkflow and the IGVF export package are not available for this method (both require `INFERENCE_method` `default` or `sceptre,perturbo`). Per-element tests use the union of a target's guides' assigned cells; `INFERENCE_PYSCEPTRE_per_guide=true` (default) additionally tests each targeting guide on its own cells as a singleton target. A matched calibration pass regroups non-targeting guides into synthetic targets (`INFERENCE_PYSCEPTRE_calibration_group_size` guides per group, `INFERENCE_PYSCEPTRE_calibration_groups_per_gene` groups per tested response gene) and reports them under `pysceptre_inference/calibration_summary.tsv`. It reuses `INFERENCE_SCEPTRE_side` and `INFERENCE_SCEPTRE_resampling_approximation` from the R SCEPTRE settings above rather than duplicating them.
+| Option | Scope |
+|---|---|
+| `GUIDE_ASSIGNMENT_method='pysceptre'` | Python assignment pools measurement sets. R assignment processes them separately. Selecting Python here leaves inference unchanged. |
+| `INFERENCE_method='pysceptre'` | Python-only local inference in a full run. Assignment stays unchanged. Select `'sceptre'` for R-only local inference. |
 
+Checkpoint continuation and direct MuData inference require the default
+inference and pairing settings. The IGVF package requires default inference.
+The shared non-targeting calibration workflow requires both methods
+(`default` or `sceptre,perturbo`). Python inference instead writes its own
+matched calibration results to `pysceptre_inference/calibration_summary.tsv`.
+Check `n_groups_shortfall` for requested groups that could not be formed.
 
-`GUIDE_ASSIGNMENT_method='pysceptre'` calls guides with the same engine. It runs once on the whole-run MuData, not per measurement set, so the mixture model conditions on the covariates in `GUIDE_ASSIGNMENT_PYSCEPTRE_covariates` (a comma-separated list of `obs` columns, default `batch`), and writes the `guide_assignment` layer like the other callers. `GUIDE_ASSIGNMENT_PYSCEPTRE_probability_threshold`, `_n_nonzero_cells_cutoff` and `_backup_threshold` follow pysceptre's mixture-assignment arguments.
+Record the pipeline commit, the resolved target identifiers and the seed.
+pySCEPTRE uses each identifier to seed resampling. Renaming a target can change
+its p-value even when counts and effect sizes agree. Comparisons with the R
+implementation should use the same inputs and tested pairs.
+
+Python assignment reads `GUIDE_ASSIGNMENT_PYSCEPTRE_covariates` from `obs`
+and writes the `guide_assignment` layer. Python inference reads
+`mudata_inference_input.h5mu` and `inference_mode.json`. It uses
+`INFERENCE_SCEPTRE_side` and `INFERENCE_SCEPTRE_resampling_approximation`
+and reports per-element and optional per-guide tests.
 
 ### Software environment
 
@@ -162,7 +182,27 @@ Both scripts fork `task.cpus` single-threaded workers, so request CPUs for these
 | `INFERENCE_PYSCEPTRE_calibration_group_size` | `6` | Non-targeting guides per synthetic calibration target. |
 | `INFERENCE_PYSCEPTRE_calibration_groups_per_gene` | `3` | Synthetic calibration targets drawn per tested response gene. |
 
-Tests run at pair grain. Every (target, gene) pair in `uns['pairs_to_test']` is one per-element test and every (guide, gene) pair is one per-guide test, each with its own p-value; an element the pairing strategy pairs with several genes (the default strategy's cis subset, for example) is tested against each of them, and a (guide, gene) pair listed more than once is tested once. A pair whose gene was filtered out of the gene matrix is reported with `not_testable_gene_filtered` rather than silently dropped, even when the same target's other genes are tested; a target or guide below `INFERENCE_PYSCEPTRE_min_cells_per_target` is reported `below_min_cells`. Both statuses carry a `NaN` p-value and are excluded from the Benjamini-Hochberg family, which is computed over the pairs actually tested (per-element and per-guide are separate families).
+Each distinct target–gene or guide–gene pair in `uns['pairs_to_test']` gets
+one output row. A missing gene at this stage is flagged
+`not_testable_gene_filtered`. A target or guide with insufficient support is
+flagged `below_min_cells`. Both carry a missing p-value. Benjamini–Hochberg
+adjustment uses the tested pairs in each family separately.
+
+**Reconciling a predefined CSV.** Before inference, the pipeline matches
+supplied identifiers against the input MuData. It writes unmatched data records
+to `inference/excluded_predefined_pairs.tsv`, with `input_record` (one-based,
+excluding the header), `guide_id`, `gene_name` and `reason`. The reasons are
+`gene_not_found`, `guide_not_found` and `gene_and_guide_not_found`.
+An empty report has a header only. If no rows match, preparation fails and
+the report is in the task work directory. This report applies to all methods
+using predefined pairs. It does not change which pairs enter analysis.
+
+**Counting guides.** In `pysceptre_inference/inference_summary.tsv`,
+`n_guides_tested` counts unique guides with at least one valid raw p-value.
+`n_guide_pairs` counts all reported guide–gene rows, including untested rows.
+Older summaries counted every reported guide as tested. To audit an older
+run, count distinct `guide_id` values with a finite `p_value` in [0, 1]
+in `pysceptre_per_guide_output.tsv.gz`.
 
 Outputs, published under `${outdir}/inference/`:
 

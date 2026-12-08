@@ -603,6 +603,12 @@ def _nt_union(ntc_grna_cells: dict) -> np.ndarray:
     return np.unique(np.concatenate(parts)) if parts else np.array([], dtype=np.int64)
 
 
+def _count_tested_guides(guide_results: pd.DataFrame) -> int:
+    """Count each guide once if any reported pair has a valid raw p-value."""
+    p = pd.to_numeric(guide_results["p_value"], errors="coerce")
+    return int(guide_results.loc[p.between(0, 1), "guide_id"].nunique())
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     t_start = time.time()
@@ -1031,10 +1037,8 @@ def main(argv: list[str] | None = None) -> int:
                 "n_discovery_pass_qc": n_pass_qc,
                 "n_discovery_significant": n_sig,
                 "per_guide": per_guide,
-                "n_guides_tested": guide_results["guide_id"].nunique()
-                if per_guide
-                else 0,
-                "n_guide_pairs": len(guide_results) if per_guide else 0,
+                "n_guides_tested": _count_tested_guides(guide_results),
+                "n_guide_pairs": len(guide_results),
                 "n_nonfinite_p": int(n_nonfinite_p),
                 "n_clipped_p": int(n_clipped_p),
                 "alpha": args.alpha,

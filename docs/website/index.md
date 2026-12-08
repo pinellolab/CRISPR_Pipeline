@@ -9,7 +9,11 @@ This site follows [`main`](https://github.com/pinellolab/CRISPR_Pipeline/tree/ma
 For a new installation, [record the exact commit](../usage.md#install-and-check-the-launcher)
 and use the examples from that checkout. The older
 [`v1.1.0` tag](https://github.com/pinellolab/CRISPR_Pipeline/tree/v1.1.0)
-has different defaults and lacks the current study bundles and pysceptre support.
+has different defaults and lacks the current study bundles and experimental pysceptre support.
+
+Keep the default R SCEPTRE assignment for new analyses. Full runs use R SCEPTRE
+and PerTurbo by default. The [Python options](../inference.md#pysceptre-inference_methodpysceptre)
+for assignment and inference are experimental and independent.
 
 ## Start running
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 
 import argparse
+import sys
+
 import pandas as pd
 import mudata as mu
 from inference_covariates import ensure_inference_covariates, materialize_shared_covariates
@@ -59,7 +61,9 @@ def covariate_config_from_flags(
     }
 
 
-def build_pairs_to_test(guide_inference_df: pd.DataFrame, mudata) -> pd.DataFrame:
+def build_pairs_to_test(
+    guide_inference_df: pd.DataFrame, mudata, *, excluded_pairs_tsv=None
+) -> pd.DataFrame:
     """The h5mu-safe ``pairs_to_test`` frame ``main()`` writes to ``uns``.
 
     Shared with ``bin/sweep_inference_covariates.py`` so a covariate sweep
@@ -67,7 +71,8 @@ def build_pairs_to_test(guide_inference_df: pd.DataFrame, mudata) -> pd.DataFram
     reimplementation that could silently drift from this one. Mutates
     ``mudata.mod["guide"].var`` in place (adds the intended-target-group
     columns ``enrich_pairs_with_target_metadata`` needs), the same side
-    effect ``main()`` always had.
+    effect ``main()`` always had. For predefined pairs, optionally record
+    unmatched input rows separately without altering the returned frame.
     """
     gvar = annotate_intended_target_groups(mudata.mod["guide"].var)
     mudata.mod["guide"].var = gvar
@@ -85,10 +90,25 @@ def build_pairs_to_test(guide_inference_df: pd.DataFrame, mudata) -> pd.DataFram
     print(f"Number of genes in common: {len(include_genes)}")
     print(f"Number of guides in common: {len(include_guides)}")
 
-    subset = guide_inference_df[
-        guide_inference_df["gene_name"].isin(include_genes)
-        & guide_inference_df["guide_id"].isin(include_guides)
-    ].copy()
+    gene_found = guide_inference_df["gene_name"].isin(include_genes)
+    guide_found = guide_inference_df["guide_id"].isin(include_guides)
+    keep = gene_found & guide_found
+    subset = guide_inference_df[keep].copy()
+
+    if excluded_pairs_tsv is not None:
+        # Record positions before enrichment. Repeated CSV records are distinct.
+        excluded = guide_inference_df.loc[~keep, ["guide_id", "gene_name"]].copy()
+        excluded.insert(0, "input_record", (~keep).to_numpy().nonzero()[0] + 1)
+        excluded["reason"] = "gene_and_guide_not_found"
+        excluded.loc[guide_found[~keep], "reason"] = "gene_not_found"
+        excluded.loc[gene_found[~keep], "reason"] = "guide_not_found"
+        excluded.to_csv(excluded_pairs_tsv, sep="\t", index=False, mode="x")
+        if not excluded.empty:
+            print(
+                f"Warning: excluded {len(excluded)} of {len(guide_inference_df)} predefined pair "
+                f"records with unmatched gene or guide IDs in MuData. See {excluded_pairs_tsv}.",
+                file=sys.stderr,
+            )
 
     if subset.empty:
         raise ValueError(
@@ -118,7 +138,9 @@ def build_pairs_to_test(guide_inference_df: pd.DataFrame, mudata) -> pd.DataFram
     return make_h5mu_safe_dataframe(subset)
 
 
-def main(guide_inference, mudata_path, subset_for_cis=False, covariate_config=None):
+def main(
+    guide_inference, mudata_path, subset_for_cis=False, covariate_config=None, *, excluded_pairs_tsv=None
+):
     print(f"Reading guide inference file from {guide_inference}...")
     guide_inference_df = pd.read_csv(guide_inference)
     guide_inference_df = _normalize_pairs_schema(guide_inference_df)
@@ -134,7 +156,9 @@ def main(guide_inference, mudata_path, subset_for_cis=False, covariate_config=No
     if "gene" not in mudata.mod or "guide" not in mudata.mod:
         raise KeyError("Mudata file is missing 'gene' or 'guide' modality.")
 
-    mudata.uns["pairs_to_test"] = build_pairs_to_test(guide_inference_df, mudata)
+    mudata.uns["pairs_to_test"] = build_pairs_to_test(
+        guide_inference_df, mudata, excluded_pairs_tsv=excluded_pairs_tsv
+    )
     # Resolve on the full guide/gene feature universe before cis feature subsetting.
     # Otherwise guide-count and guide-UMI covariates depend on tested-pair selection.
     materialize_shared_covariates(mudata, config=covariate_config)
@@ -210,6 +234,10 @@ if __name__ == "__main__":
     )
     parser.add_argument("mudata_path", type=str, help="Path to the input MuData file")
     parser.add_argument(
+        "--excluded-pairs-tsv",
+        help="Write unmatched input records and reasons to a new TSV file.",
+    )
+    parser.add_argument(
         "--subset_for_cis",
         action="store_true",
         help="Subset mudata to only genes found in pairs_to_test for cis analysis",
@@ -228,4 +256,7 @@ if __name__ == "__main__":
         args.cov_guide_umis,
         args.cov_custom,
     )
-    main(args.guide_inference, args.mudata_path, args.subset_for_cis, config)
+    main(
+        args.guide_inference, args.mudata_path, args.subset_for_cis, config,
+        excluded_pairs_tsv=args.excluded_pairs_tsv,
+    )
