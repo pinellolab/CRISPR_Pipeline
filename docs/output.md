@@ -117,7 +117,46 @@ for their publication paths.
 
 `<ext>` is `parquet` by default (`INFERENCE_PERTURBO_GLOBAL_RESULTS_FORMAT='parquet'`) or `tsv.gz` when that format is selected. The local-analysis tables contain guide-gene or target-element-gene tests restricted to the configured pairing strategy. The global-analysis tables contain all-by-all PerTurbo tests. Element-level tables aggregate guides by intended target fields: `intended_target_name`, `intended_target_chr`, `intended_target_start`, and `intended_target_end`.
 
-The local/global analysis tables include raw p-values, BH-adjusted q-values when applicable, and the nonredundant `*_negLog10p` significance transform. Element-level tables also include the catalog-facing genomic-element annotations: `genomic_element_id`, `genomic_element_type`, `genomic_element_chr`, `genomic_element_start`, `genomic_element_end`, `genomic_element_name`, `guide_ids`, `num_guides`, `gene_name`, and `nPerturbedCells`. Per-guide tables include guide sequence, type, targeting status, guide and intended-target coordinates, PAM/strand, tested-gene symbol, and per-guide perturbed-cell count. Source guide metadata fields named `element_*` are not renamed.
+#### Analysis table columns
+
+The four analysis tables below are also stored in `MuData.uns`. Replace
+`_output.<ext>` with `_results` to get the corresponding key. For example,
+`local_analysis_per_guide_output.parquet` maps to
+`local_analysis_per_guide_results`. The [field dictionary](mudata_schema.md#result-columns)
+describes the fields and their availability.
+
+| Table stem | Core columns | Groups in file order |
+|---|---:|---|
+| `local_analysis_per_guide` | 26 | Guide key, SCEPTRE, PerTurbo, Guide annotations |
+| `local_analysis_per_element` | 25 | Element key, SCEPTRE, PerTurbo, Element annotations |
+| `global_analysis_per_guide` | 21 | Guide key, PerTurbo, Guide annotations |
+| `global_analysis_per_element` | 20 | Element key, PerTurbo, Element annotations |
+
+| Group | Columns in file order |
+|---|---|
+| Guide key | `gene_id`, `guide_id` |
+| Element key | `gene_id`, `intended_target_name`, `intended_target_chr`, `intended_target_start`, `intended_target_end` |
+| SCEPTRE | `sceptre_log2_fc`, `sceptre_p_value`, `sceptre_q_value`, `sceptre_fc_se`, `sceptre_negLog10p` |
+| PerTurbo | `perturbo_log2_fc`, `perturbo_p_value`, `perturbo_q_value`, `perturbo_fc_se`, `perturbo_negLog10p` |
+| Guide annotations | `guide_sequence`, `guide_type`, `targeting`, `guide_chr`, `guide_start`, `guide_end`, `guide_strand`, `pam`, `intended_target_name`, `intended_target_chr`, `intended_target_start`, `intended_target_end`, `gene_name`, `nPerturbedCells` |
+| Element annotations | `genomic_element_id`, `genomic_element_type`, `genomic_element_chr`, `genomic_element_start`, `genomic_element_end`, `genomic_element_name`, `guide_ids`, `num_guides`, `gene_name`, `nPerturbedCells` |
+
+To match a guide row to its element row within the same analysis, use
+`gene_id` and all four `intended_target_*` fields. Normalize missing
+coordinates consistently before joining. Several guides can share an
+element. The element row lists distinct guide IDs separated by semicolons
+in `guide_ids`. Membership comes from the guide metadata, so the list can
+include guides without a reported test for that gene. Both
+`genomic_element_id` and `genomic_element_name` copy `intended_target_name`
+and can repeat at different coordinates.
+
+The core counts assume the default merger with both methods available.
+Read the header by name. Some values can be missing when a method has no
+result for a pair. The `*_q_value` fields carry BH-adjusted values when
+available. Each `*_negLog10p` uses the raw p-value with a floor of `1e-300`.
+Extra columns follow the core fields. Older output specifications used
+`element_*` for the six `genomic_element_*` annotations. This change
+applies to result tables only. Source metadata retains its original names.
 
 When PerTurbo emits them, its per-pair CRT diagnostics also ride along in the local and global per-guide and per-element result tables under a `perturbo_crt_` prefix (`perturbo_crt_low_information`, `perturbo_crt_observed_nonzero`, `perturbo_crt_expected_nonzero`, `perturbo_crt_saddlepoint_valid`, and the tail-policy columns `perturbo_crt_tail_failure_reason`, `perturbo_crt_used_chernoff`, `perturbo_crt_used_conservative_one`, `perturbo_crt_root_residual_null_sd`). They record how much data a call rests on and how its tail probability was obtained; none of them filters a row, and the catalog tables below do not carry them.
 
