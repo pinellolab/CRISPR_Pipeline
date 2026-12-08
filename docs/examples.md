@@ -35,6 +35,21 @@ The [examples directory on GitHub](https://github.com/pinellolab/CRISPR_Pipeline
 also contains these files. In a clone, the shared helper is
 `examples/prepare_samplesheet.py`. In a ZIP, it is next to `samplesheet.csv`.
 
+### Verify your download
+
+Save [SHA256SUMS](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/SHA256SUMS)
+and the [source revision](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/source-revision.txt)
+alongside the ZIP from the same website build. Compare the output of
+`sha256sum <filename>.zip` (macOS `shasum -a 256 <filename>.zip`) with the
+line for that filename. If you downloaded all three ZIPs, run
+`sha256sum -c SHA256SUMS` in their directory. If a check fails, download
+the archive and checksums again before using the files.
+
+The revision identifies the checkout that packaged these examples. It says
+`unknown` when Git metadata is unavailable or the packaging inputs have local
+changes. The checksums cover only the ZIPs. Neither file establishes which
+revision or external data produced a manuscript figure.
+
 ### Resolve the samplesheet
 
 Each ZIP includes `prepare_samplesheet.py`. Run it against the supplied

@@ -5,12 +5,14 @@ No pipeline environment or network connection is needed for this step.
 """
 
 import csv
+import hashlib
 import json
 import re
 import shutil
+import subprocess
 from html import escape
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from render_slurm_config import CONTAINER_BLOCK, PARAM_BLOCK, assignments
 
@@ -97,16 +99,48 @@ ENGINE_DESCRIPTIONS = {
 }
 
 
+def example_source_revision():
+    """Identify the checkout used to package examples, independently of any study run."""
+    if not (ROOT / ".git").exists():
+        return "unknown"
+    try:
+        def git(*args):
+            return subprocess.check_output(
+                ["git", *args], cwd=ROOT, text=True, stderr=subprocess.DEVNULL,
+            ).strip()
+
+        if git("status", "--porcelain", "--untracked-files=all", "--",
+               "examples/datasets", "examples/prepare_samplesheet.py", "scripts/build_docs_site.py"):
+            return "unknown"
+        return git("rev-parse", "--verify", "HEAD")
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
 def publish_dataset_examples(destination):
-    for name in DATASET_EXAMPLES:
+    checksums = []
+    for name in sorted(DATASET_EXAMPLES):
         source = ROOT / "examples/datasets" / name
         target = destination / name
-        shutil.copytree(source, target, dirs_exist_ok=True)
+        # Rebuild the generated directory so old files cannot leak into a new ZIP.
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(source, target)
         shutil.copyfile(ROOT / "examples/prepare_samplesheet.py", target / "prepare_samplesheet.py")
-        with ZipFile(destination / f"{name}.zip", "w", compression=ZIP_DEFLATED, strict_timestamps=False) as archive:
-            for path in sorted(target.rglob("*")):
-                if path.is_file():
-                    archive.write(path, path.relative_to(destination))
+        bundle = destination / f"{name}.zip"
+        with ZipFile(bundle, "w") as archive:
+            for path in sorted(target.rglob("*"), key=lambda p: p.as_posix()):
+                if not path.is_file():
+                    continue
+                # Keep checkout times, permissions and the host OS out of the ZIP.
+                entry = ZipInfo(path.relative_to(destination).as_posix(), (1980, 1, 1, 0, 0, 0))
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                archive.writestr(entry, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=6)
+        checksums.append(f"{hashlib.sha256(bundle.read_bytes()).hexdigest()}  {bundle.name}\n")
+
+    (destination / "SHA256SUMS").write_bytes("".join(checksums).encode("ascii"))
+    (destination / "source-revision.txt").write_bytes((example_source_revision() + "\n").encode("ascii"))
 
 
 def flatten_properties(node, prefix=""):
