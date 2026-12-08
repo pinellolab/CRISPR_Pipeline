@@ -1,6 +1,0 @@
-design	description	INFERENCE_COV_MITOCHONDRIAL	INFERENCE_COV_BATCH	INFERENCE_COV_RIBOSOMAL	INFERENCE_COV_DETECTED_GENES	INFERENCE_COV_GUIDE_COUNT	INFERENCE_COV_GUIDE_UMIS	INFERENCE_COV_CUSTOM
-counts_only	Gene depth and detected genes only; no batch or guide UMI term. Matches the pre-PR#101 sceptre auto formula.	false	false	false	true	false	false	none
-pipeline_default_no_custom	Current pipeline defaults (batch, detected genes, guide UMIs); no samplesheet custom covariates.	false	true	false	true	false	true	none
-default_plus_mito	Pipeline defaults plus the pre-feature-filter mitochondrial fraction.	true	true	false	true	false	true	none
-default_plus_ribo	Pipeline defaults plus the pre-feature-filter ribosomal fraction.	false	true	true	true	false	true	none
-counts_sub_rep	No batch term; samplesheet cov_sub/cov_rep instead, for designs where batch is collinear with a finer covariate.	false	false	false	true	false	true	cov_sub,cov_rep

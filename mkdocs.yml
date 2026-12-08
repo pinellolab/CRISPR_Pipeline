@@ -1,5 +1,5 @@
-site_name: CRISPR Pipeline
-site_description: Reproducible mapping, QC, guide assignment, and perturbation inference
+site_name: UniPerturb
+site_description: UniPerturb is the official IGVF Perturb-seq pipeline.
 site_url: https://pinellolab.github.io/CRISPR_Pipeline/
 repo_url: https://github.com/pinellolab/CRISPR_Pipeline
 repo_name: pinellolab/CRISPR_Pipeline
@@ -37,6 +37,7 @@ nav:
       - Inference and calibration: inference.md
       - Tools and modules: tool-and-module-map.md
   - Outputs:
+      - Verify a published result: reproducibility.md
       - Output files: output.md
       - Real result examples: output-gallery.md
       - Temporary benchmark review: temporary-benchmarks.md

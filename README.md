@@ -1,18 +1,27 @@
-# CRISPR Pipeline
+# UniPerturb
 
-CRISPR Pipeline is a Nextflow workflow for turning raw single-cell CRISPR
+<a name="crispr-pipeline"></a>
+
+UniPerturb is the official IGVF Perturb-seq pipeline.
+This Nextflow workflow turns raw single-cell CRISPR
 screen reads into quality-controlled count matrices and perturbation results.
 It supports transcriptome-wide and targeted assays with RNA, guide RNA, and
 optional hashtag oligo (HTO) libraries.
 
-[![CRISPR Pipeline workflow, from sequencing and metadata to count matrices, quality control, inference, and reports](images/crispr_pipeline.png)](https://pinellolab.github.io/CRISPR_Pipeline/)
+[![UniPerturb workflow, from sequencing and metadata to count matrices, quality control, inference, and reports](images/crispr_pipeline.png)](https://pinellolab.github.io/CRISPR_Pipeline/)
 
 **[Documentation](https://pinellolab.github.io/CRISPR_Pipeline/)** ·
 **[Install and verify](https://pinellolab.github.io/CRISPR_Pipeline/usage/#install-and-check-the-launcher)**
 
 The website and downloadable examples follow `main`. Record the commit with
 `git rev-parse HEAD` when sharing results. The [v1.1.0 tag](https://github.com/pinellolab/CRISPR_Pipeline/tree/v1.1.0)
-predates the current example bundles, pysceptre support and Nextflow startup fixes.
+predates the current example bundles and Nextflow startup fixes.
+
+By default, R SCEPTRE assigns guides and the pipeline stops at a checkpoint.
+Full runs continue to [inference with R SCEPTRE and PerTurbo](https://pinellolab.github.io/CRISPR_Pipeline/inference/).
+
+The repository and checkout directory retain the name `CRISPR_Pipeline` so
+existing links and installations keep working.
 
 ## What it does
 
@@ -26,6 +35,7 @@ predates the current example bundles, pysceptre support and Nextflow startup fix
 | --- | --- |
 | Install and run | [Quick start](https://pinellolab.github.io/CRISPR_Pipeline/usage/) · [Slurm setup](https://pinellolab.github.io/CRISPR_Pipeline/run-recipes/#slurm-configuration) |
 | Prepare inputs | [Dataset examples](https://pinellolab.github.io/CRISPR_Pipeline/examples/) · [Basic and advanced configuration](https://pinellolab.github.io/CRISPR_Pipeline/configuration/) |
+| Reproduce a published result | [Check the source data, run record and code revision](docs/reproducibility.md) |
 | Review results | [Dashboard](https://pinellolab.github.io/CRISPR_Pipeline/live_wandb_execution_dashboard/) · [Output files](https://pinellolab.github.io/CRISPR_Pipeline/output/) |
 
 [GitHub Issues](https://github.com/pinellolab/CRISPR_Pipeline/issues) · [Citations](CITATIONS.md)

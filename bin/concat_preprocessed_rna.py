@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from count_matrix_utils import normalize_sparse_index_dtypes
-from plot_style import categorical_palette, save_figure, set_style, violin_jitter
+from plot_style import SINGLE_COLOR, categorical_palette, save_figure, set_style, violin_jitter
 
 
 def validate_feature_index(inputs):
@@ -150,7 +150,9 @@ def plot_qc_violins_by_measurement_set(obs, pct_mito, outdir, save_plots=True):
 
     order = sorted(obs["batch"].astype(str).unique())
     n_sets = len(order)
-    palette = categorical_palette(order)
+    # categorical_palette has 40 distinct colors; beyond that, color would only
+    # repeat, and the x-axis labels already name each set, so use one color.
+    palette = categorical_palette(order) if n_sets <= 40 else dict.fromkeys(order, SINGLE_COLOR)
     # One panel per row (not side by side): at dense set counts (e.g. 26
     # measurement sets) a wide single row leaves each violin only a sliver,
     # which crowds the median/n labels above it even after add_top_labels'

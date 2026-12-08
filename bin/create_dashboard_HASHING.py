@@ -25,7 +25,7 @@ def generate_html_content(df, svg_mapping):
     html += '''
         <div class="dashboard-topbar">
             <div class="topbar-title">
-                <span class="eyebrow">CRISPR Pipeline</span>
+                <span class="eyebrow">UniPerturb</span>
                 <h1>Dashboard Overview</h1>
                 <p>Explore QC, mapping, inference, and benchmark outputs in one place.</p>
             </div>

@@ -492,7 +492,7 @@ def build_evaluation_table(
     """
     Build evaluation table for AUROC/AUPRC calculation.
 
-    This follows the approach from CRISPR_Pipeline's evaluate_controls.py:
+    This follows the approach from UniPerturb's evaluate_controls.py:
       - Positive controls (direct_target=1): Tests where guide targets its intended gene
       - Negative controls (direct_target=0): Non-targeting guides tested against intended
         target genes (provides matched controls with no expected effect)

@@ -768,7 +768,7 @@
     "flat_key": "hto_post_clone_filter.step_order",
     "section": "hto_post_clone_filter",
     "metric": "step_order",
-    "description": "Sequential post-clone HTO filter step.",
+    "description": "Sequential HTO filter step after assignment QC and before optional clone removal.",
     "unit": null,
     "row_level": "one row per filter step and measurement set",
     "source_artifact": "additional_qc/hto_filter/hto_filter_flow.tsv"

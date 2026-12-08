@@ -1,6 +1,6 @@
 ---
 name: sync-pipeline-docs
-description: Keep CRISPR Pipeline source, Nextflow configs, parameter and MuData contracts, plugin guidance, and the GitHub Pages documentation synchronized. Use when changing pipeline settings, public inputs or outputs, dashboards, or documentation.
+description: Keep UniPerturb source, Nextflow configs, parameter and MuData contracts, plugin guidance, and the GitHub Pages documentation synchronized. Use when changing pipeline settings, public inputs or outputs, dashboards, or documentation.
 ---
 
 # Sync pipeline and documentation

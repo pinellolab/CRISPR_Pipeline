@@ -1,6 +1,6 @@
 # Start here
 
-CRISPR Pipeline maps RNA, guide, and optional HTO reads; performs quality control and guide assignment; then runs local SCEPTRE and local/global PerTurbo inference. Input is a **modality-aware samplesheet**, not the older nf-core `sample,fastq_1,fastq_2` format. Read the [samplesheet contract](samplesheet.md) before launching.
+By default, UniPerturb stops at a checkpoint after mapping, quality control and guide assignment. A full run continues to inference with R SCEPTRE and PerTurbo by default. Start with a **modality-aware samplesheet**. The older nf-core `sample,fastq_1,fastq_2` format is incompatible. Read the [samplesheet contract](samplesheet.md) before launching.
 
 ## Prerequisites
 
@@ -11,8 +11,9 @@ CRISPR Pipeline maps RNA, guide, and optional HTO reads; performs quality contro
 
 ## Install and check the launcher
 
-Use a shell with Git, Java and Nextflow installed. The checks below work without
-sequencing data. Choose a persistent, writable plugin directory on the launch
+Use a shell with Git, Bash, Java (tested with Java 21), Nextflow, `unzip`
+and either `sha256sum` or `shasum`. The checks below work without sequencing
+data. Choose a persistent, writable plugin directory on the launch
 host. On a cluster, use the shared paths in the [Slurm recipe](run-recipes.md#slurm-configuration).
 
 ```bash
@@ -52,8 +53,9 @@ run, assay, and QC settings to check before launch.
 `ANALYSIS_mode` defaults to `checkpoint` on both `main` and `v1.1.0`. It completes mapping, QC, and guide assignment, then publishes a pre-inference MuData without running inference. Use `full` for an unattended end-to-end analysis, or `continue` to validate an edited checkpoint and run inference. These are distinct Nextflow invocations. `-resume` only retries cached tasks in an invocation; it does not convert a checkpoint into a continuation.
 
 The following template requests **full** analysis on a single host. Replace
-all paths, including the site resource config. Choose `checkpoint` for a first
-run that stops at QC.
+all paths, including the site resource config. The default full run requests
+GPU resources for PerTurbo. Check [site resources](run-recipes.md#validate-and-size-your-configuration)
+before launch. Choose `checkpoint` for a first run that stops at QC.
 
 ```bash
 nextflow run /absolute/path/CRISPR_Pipeline/main.nf \

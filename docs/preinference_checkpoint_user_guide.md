@@ -26,8 +26,10 @@ Have a clean checkout of the pinned pipeline commit, Nextflow, the dataset's exi
 params file, its samplesheet with accessible local paths, any resource config,
 and the same reference GTF for both stages. Pin container images in the
 dataset config. Review assay-specific parameters before the first launch.
-The first pilot supports default inference method and default
-target–guide pairing on continuation.
+Continuation requires both `INFERENCE_method` and
+`INFERENCE_target_guide_pairing_strategy` to be `default`. Check those settings
+in any overlays or params file. The [launcher and plugin setup](usage.md#install-and-check-the-launcher)
+applies to both invocations.
 
 The following variables only shorten the displayed commands; replace their
 values with your own paths and run names. Use a persistent, shared work
@@ -92,7 +94,9 @@ checkpoint exists and is ready.
 
 The simplest handoff needs **no edited H5MU**. Create a tab-separated
 allowlist with exactly one header, `cell_id`, containing the *full, exact*
-cell identifiers in the parent MuData:
+cell identifiers in the parent MuData. Include at least one ID and list
+each ID once. The output keeps the submitted MuData order regardless of the
+order of rows in the allowlist.
 
 ```text
 cell_id
@@ -110,17 +114,17 @@ CELL_B-1_IGVFDSXXXX	-0.40
 
 The cell IDs above are **illustrative**, not IDs from a real dataset. Use
 the identifiers in `preinference_mudata.h5mu`, including measurement-set
-suffixes. Each covariate name must start with `external_`; pilot support is
-limited to numeric, finite, nonconstant values. Supply a value for every
-retained cell. Do not add a covariate merely because it is available: choose
-one justified by the experiment and avoid redundant or outcome-derived terms.
+suffixes. Include one row per retained cell with a unique `cell_id`.
+Each new column name must match `external_[A-Za-z0-9_]+` and must not already
+exist in the submitted metadata. Values must be numeric, finite and
+nonconstant across retained cells. Avoid redundant or outcome-derived terms.
 
 If an external tool must edit MuData itself, write a **new** H5MU and pass it
 as `--ANALYSIS_input_mudata`. It may remove cells but may not add cells or
-change gene/guide feature IDs, raw gene/guide counts, or the guide-assignment
-layer. The continuation validates these constraints. You can supply an
-allowlist and covariate TSV with this edited H5MU as well; the allowlist must
-refer only to cells remaining in the edited file.
+change gene or guide feature IDs, their order, raw counts, or the
+guide-assignment layer. The gene and guide modalities must have identical,
+unique cell indexes. The continuation validates these constraints. If you also
+supply an allowlist, every listed ID must remain in the edited file.
 
 Put each proposed edit in a new, versioned directory. Do not overwrite a TSV
 or H5MU used by an earlier continuation: that makes its provenance ambiguous
@@ -156,7 +160,9 @@ continuation compares its SHA-256 against the parent manifest and refuses a
 mismatch. A params file may carry the same local GTF path for both stages;
 there is no need to remap FASTQs in the continuation.
 
-The continuation publishes:
+With the default Parquet output format the continuation publishes the
+following files. Selecting `INFERENCE_PERTURBO_GLOBAL_RESULTS_FORMAT=tsv.gz`
+changes the merged analysis tables to `.tsv.gz`.
 
 ```text
 $CONTINUE_OUT/external_mudata/analysis_input.h5mu
@@ -169,7 +175,9 @@ $CONTINUE_OUT/pipeline_dashboard/dashboard.html
 
 Read `external_mudata_report.json` before interpreting inference. It records
 parent, submitted, and accepted cell counts, external covariate names, and
-file hashes. The dashboard shows those three counts alongside the original
+SHA-256 hashes for the parent, submitted and accepted H5MU files.
+It lists the optional TSV filenames without hashing those files.
+The dashboard shows those three counts alongside the original
 Mapping and QC panels. Inference and Evaluation show results from the
 continuation. If single-guide selection is enabled, the dashboard also
 shows the count after the guide UMI floor and dominance ratio. It flags older checkpoints with incomplete QC
@@ -245,10 +253,10 @@ server; remote SLURM/cloud nodes need their own accessible storage paths.
 
 ## Current limitations
 
-- The continuation runs inference/evaluation but does **not**
-  reconstruct the parent mapping/QC HTML dashboard or publish a combined
-  before/after cell-flow card to W&B. The external-MuData report is the
-  authoritative count comparison for now.
+- The continuation dashboard restores the parent QC snapshot. For older
+  checkpoints without `checkpoint_qc/`, keep the original output tree in
+  place. Only the available QC artifacts can be restored. Use
+  `external_mudata_report.json` for the count comparison.
 - The edited-H5MU validator loads both MuData objects into memory; for very
   large experiments, use an allowlist/covariate TSV when possible and plan
   sufficient memory for validation.

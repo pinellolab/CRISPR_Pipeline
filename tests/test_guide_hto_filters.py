@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 
 import numpy as np
@@ -60,7 +61,7 @@ def test_guide_filter_uses_assignment_layer_and_reports_batches(tmp_path, monkey
     assert flow.loc[flow["measurement_set"] == "A", "cells_removed"].iloc[0] == 1
 
 
-def test_hto_support_is_computed_on_post_clone_input_and_keeps_singlets(tmp_path, monkeypatch):
+def test_hto_keeps_singlets_and_records_the_workflow_stage(tmp_path, monkeypatch):
     source = make_mudata(tmp_path)
     # Emulate upstream guide/clone filtering: only these six cells reach HTO QC.
     mdata = md.read_h5mu(source)[["cell0", "cell1", "cell2", "cell3", "cell6", "cell7"]].copy()
@@ -83,5 +84,6 @@ def test_hto_support_is_computed_on_post_clone_input_and_keeps_singlets(tmp_path
     support = pd.read_csv(outdir / "hto_positive_cell_support.tsv", sep="\t")
     called = support.loc[support["called"], ["measurement_set", "hto_label"]]
     assert called.to_records(index=False).tolist() == [("A", "H1"), ("B", "H3")]
-    metrics = (outdir / "hto_filter_metrics.json").read_text()
-    assert "after_guide_assignment_and_clone_removal" in metrics
+    metrics = json.loads((outdir / "hto_filter_metrics.json").read_text())
+    assert metrics["execution_order"] == "after_guide_assignment_before_clone_removal"
+    assert filtered.uns["hto_post_clone_filter"]["execution_order"] == metrics["execution_order"]

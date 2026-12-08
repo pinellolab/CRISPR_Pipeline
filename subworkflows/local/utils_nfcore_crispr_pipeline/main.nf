@@ -1,5 +1,5 @@
 //
-// Subworkflow with functionality specific to the nf-core/crispr pipeline
+// Subworkflow with functionality specific to the UniPerturb pipeline
 //
 
 /*
@@ -159,6 +159,9 @@ workflow PIPELINE_COMPLETION {
         params.INFERENCE_method == 'default' && !params.INFERENCE_input_mudata
 
     //
+    // Freeze the source identity when registering the hook, before a long run finishes.
+    def sourceIdentity = pipelineSourceIdentity(workflow.projectDir ?: workflow.launchDir, workflow.commitId)
+
     // Completion email and summary
     //
     workflow.onComplete {
@@ -195,7 +198,7 @@ See DEMO_MODE_WARNING.txt in the output directory.
         }
 
         completionSummary(monochrome_logs)
-        writePipelineManifest(outdir)
+        writePipelineManifest(outdir, sourceIdentity)
         copyNextflowLog(outdir)
         if (package_igvf && workflowSucceeded()) {
             packageIgvfResults(outdir)
@@ -229,21 +232,38 @@ def workflowSucceeded() {
 def packageIgvfResults(outdir) {
     def Files = java.nio.file.Files
     def root = new File(outdir.toString()).toPath().toAbsolutePath().normalize()
+    // Match mergeMudata's publishDir, including the default ./pipeline_outputs.
+    def out = outdir.toString().replaceAll('/$','')
+    def analysisDir = (out == 'pipeline_outputs' || out.endsWith('/pipeline_outputs')) ?
+        root : root.resolve('pipeline_outputs')
     def results = root.resolve('results')
     def upload = results.resolve('pipeline_results')
     def extras = results.resolve('results_extra_files')
     Files.createDirectories(upload)
     Files.createDirectories(extras)
 
-    def sheet = ['original_samplesheet.csv', 'original_samplesheet.tsv'].find {
-        Files.isRegularFile(root.resolve('pipeline_info').resolve(it))
+    def originals = ['original_samplesheet.csv', 'original_samplesheet.tsv']
+    def sheets = originals.findAll { Files.isRegularFile(root.resolve('pipeline_info').resolve(it)) }
+    if (!sheets) throw new IllegalStateException('IGVF package is missing the original samplesheet')
+    if (sheets.size() > 1) {
+        throw new IllegalStateException('Both CSV and TSV samplesheets exist in pipeline_info. Check which belongs to this run before packaging.')
     }
-    if (!sheet) throw new IllegalStateException('IGVF package is missing the original samplesheet')
+    def sheet = sheets.first()
+    // Reject stale files before updating any links. Reusing the same hard link is safe.
+    def sheetSource = root.resolve('pipeline_info').resolve(sheet)
+    originals.each { String original ->
+        def target = upload.resolve(original.replace('original_', ''))
+        if (Files.isSymbolicLink(target) || (Files.exists(target) &&
+                (original != sheet || !Files.isSameFile(target, sheetSource)))) {
+            throw new IllegalStateException("Conflicting samplesheet already exists at ${target}. Check the previous package before retrying.")
+        }
+    }
     ['inference_mudata.h5mu', 'pipeline_qc_metrics.json', 'nextflow.log', sheet].each { String name ->
-        def source = name == 'inference_mudata.h5mu' ? root.resolve('pipeline_outputs').resolve(name) :
-            name == 'nextflow.log' || name == 'original_samplesheet.csv' ? root.resolve('pipeline_info').resolve(name) : root.resolve(name)
+        def source = name == 'inference_mudata.h5mu' ? analysisDir.resolve(name) :
+            (name == 'nextflow.log' || name == sheet) ? root.resolve('pipeline_info').resolve(name) : root.resolve(name)
         if (!Files.isRegularFile(source)) throw new IllegalStateException("IGVF package missing ${source}")
         def target = upload.resolve(name == sheet ? name.replace('original_', '') : name)
+        if (name == sheet && Files.exists(target)) return
         if (Files.exists(target)) Files.delete(target)
         Files.createLink(target, source)
     }
@@ -297,8 +317,10 @@ def packageIgvfResults(outdir) {
     def config = [
         pipeline_name: manifestValue.call('name'),
         pipeline_repository: manifestValue.call('homePage'),
-        pipeline_commit: manifestValue.call('full_commit'),
-        pipeline_branch: manifestValue.call('defaultBranch'),
+        // Use only what the original run recorded, never the repackaging checkout.
+        pipeline_version: manifestValue.call('pipeline_version') ?: 'unavailable',
+        pipeline_commit: fullGitCommit(manifestValue.call('full_commit')),
+        pipeline_branch: manifestValue.call('pipeline_branch') ?: 'unavailable',
         nextflow_version: manifestValue.call('nextflow_version'),
         pipeline_command: manifestValue.call('pipeline_command'),
         run_name: manifestValue.call('run_name'),
@@ -367,29 +389,51 @@ def copyNextflowLog(outdir) {
     nextflow.extension.FilesEx.copyTo(log_file.toPath(), "${outdir}/pipeline_info/nextflow.log")
 }
 
-//
-// Write the exact pipeline source identity used by this completed run.
-// This is a separate results artifact and never replaces the configuration
-// supplied to Nextflow at launch.
-//
-def writePipelineManifest(outdir) {
+// The legacy manifest version is a short revision. A release number or an
+// abbreviated hash cannot establish the exact source used for a run.
+def fullGitCommit(value) {
+    def sha = value?.toString()?.trim()
+    return sha && sha ==~ /(?i)(?:[0-9a-f]{40}|[0-9a-f]{64})/ ? sha : 'unavailable'
+}
+
+def pipelineSourceIdentity(projectDir, nextflowCommit) {
+    def directory = new File(projectDir.toString()).canonicalFile
+    // Do not attribute an unpacked archive to a parent directory's checkout.
+    def checkout = new File(directory, '.git').exists()
+    def commit = checkout ? getGitValue(directory, ['rev-parse', 'HEAD']) : null
+    def branch = checkout ? getGitValue(directory, ['symbolic-ref', '--short', '-q', 'HEAD']) : null
+    def origin = checkout ? getGitValue(directory, ['remote', 'get-url', 'origin']) : null
+
+    // The provenance overlay replaces workflow.manifest.version with a short SHA.
+    // Read the declared version as text, without evaluating a second config.
+    def declaration = new File(directory, 'conf/provenance.config')
+    def version = 'unavailable'
+    if (declaration.isFile() && declaration.canRead()) {
+        def match = declaration.getText('UTF-8') =~ /(?m)^\s*version\s*=\s*['"]([0-9][A-Za-z0-9.+-]*)['"]\s*$/
+        if (match.find()) version = match.group(1)
+    }
+    return [commit: fullGitCommit(commit ?: nextflowCommit), branch: branch ?: 'unavailable',
+            pipelineVersion: version, origin: origin, path: directory.toString()]
+}
+
+def writePipelineManifest(outdir, source) {
     if (!outdir) {
         log.warn("No output directory configured; skipping pipeline manifest export.")
         return null
     }
 
-    def project_dir = workflow.projectDir ?: workflow.launchDir
-    def repository_path = project_dir.toString()
-
-    def commit = getGitValue(repository_path, ['rev-parse', 'HEAD']) ?: workflow.commitId ?: workflow.manifest.version ?: 'unavailable'
-    def branch = getGitValue(repository_path, ['symbolic-ref', '--short', '-q', 'HEAD']) ?: workflow.manifest.defaultBranch ?: 'unavailable'
-    def repository_url = getGitValue(repository_path, ['remote', 'get-url', 'origin']) ?: workflow.manifest.homePage ?: 'unavailable'
+    def repository_path = source.path
+    def commit = source.commit
+    def branch = source.branch
+    def repository_url = source.origin ?: workflow.manifest.homePage ?: 'unavailable'
     def version = commit == 'unavailable' ? 'unavailable' : commit.take(Math.min(12, commit.size()))
     def run_status = workflow.success ? 'success' : 'failed'
     def description = "Completed ${run_status} run ${workflow.runName}; Git commit ${commit}; project directory ${repository_path}"
-    def content = """// Generated by CRISPR_Pipeline at workflow completion. Do not edit by hand.
+    def content = """// Generated by UniPerturb at workflow completion. Do not edit by hand.
 // pipeline_command = '${escapeConfigString(workflow.commandLine ?: 'unavailable')}'
 // nextflow_version = '${escapeConfigString(workflow.nextflow.version ?: 'unavailable')}'
+// pipeline_version = '${escapeConfigString(source.pipelineVersion)}'
+// pipeline_branch = '${escapeConfigString(branch)}'
 // full_commit = '${escapeConfigString(commit)}'
 // repository_path = '${escapeConfigString(repository_path)}'
 // run_name = '${escapeConfigString(workflow.runName)}'

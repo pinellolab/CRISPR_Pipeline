@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Run PerTurbo v2 while preserving CRISPR_Pipeline's inference outputs.
+"""Run PerTurbo v2 while preserving UniPerturb's inference outputs.
 
 The score-based conditional randomization test builds on SCEPTRE (Barry et al.,
 2024, https://doi.org/10.1186/s13059-024-03254-2) and score-resampling work
@@ -1442,10 +1442,10 @@ def run_pipeline_adapter(args: argparse.Namespace) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run PerTurbo v2 and emit CRISPR_Pipeline-compatible result files.",
+        description="Run PerTurbo v2 and emit UniPerturb-compatible result files.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument("--input", required=True, help="Input CRISPR_Pipeline MuData file")
+    parser.add_argument("--input", required=True, help="Input UniPerturb MuData file")
     parser.add_argument("--per-element-output", required=True, help="Output per-element table (.tsv.gz or .parquet, by extension)")
     parser.add_argument("--per-guide-output", required=True, help="Output per-guide table (.tsv.gz or .parquet, by extension)")
     parser.add_argument(

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Container-level smoke test for guide and post-clone HTO filters."""
+"""Container-level smoke test for guide and HTO filters."""
 
 import subprocess
 import tempfile

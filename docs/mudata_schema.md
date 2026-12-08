@@ -1,14 +1,24 @@
 # MuData field reference
 
-The final `pipeline_outputs/inference_mudata.h5mu` is a MuData object whose rows are retained cell barcodes and whose principal modalities are `gene` and `guide`. A third `hashing` modality is present when data hashing is enabled. RNA and guide `.X` matrices contain raw UMI counts; the binary guide calls used for inference are stored separately in `guide.layers['guide_assignment']`.
+A MuData file stores one row per retained cell. The `gene` and `guide` modalities hold raw counts in `.X`. Binary calls are stored separately in `guide.layers['guide_assignment']`. Runs with hashing also contain a `hashing` modality.
 
-Download the [complete field dictionary](mudata_schema_catalog.tsv) as a tab-separated file. The `sheet` column identifies each section. This page is generated from the same file with `python3 bin/render_mudata_schema_docs.py`.
+## Find the file
+
+| Run | Published files relative to the output directory |
+|---|---|
+| Checkpoint (default) | `preinference_checkpoint/<run-name>/preinference_mudata.h5mu` and `preinference_manifest.json` in the same directory. This stage precedes inference. |
+| Default inference | `pipeline_outputs/inference_mudata.h5mu` contains the annotated local and global tables in `MuData.uns`. If the output directory is already named `pipeline_outputs`, look directly inside it. |
+| Other inference methods | See [output files by method](output.md#other-inference-methods). An H5MU passed to downstream tasks can remain in the Nextflow work directory. |
+
+Download the [field dictionary](mudata_schema_catalog.tsv) as a tab-separated file. The `sheet` column identifies each section. This page is generated from the same file with `python3 bin/render_mudata_schema_docs.py`.
 
 ## Scope and stability
 
-Fields marked **Always** are part of the current pipeline contract. Optional fields depend on hashing, Scrublet, guide-assignment method, inference method, or available metadata. The pipeline deliberately preserves additional `guide.var` columns from the input guide metadata; therefore dataset-specific columns may appear beyond the currently observed extensions documented below. Current output keys use `local_analysis_*` and `global_analysis_*`; `cis_*` and `trans_*` are legacy aliases retained for interpretation of older files.
+**Always** refers to the standard samplesheet workflow after the producing stage. Imported files and synthetic inputs that bypass preprocessing can omit those fields. Additional `guide.var` columns can come from input metadata. The default merger removes older `cis_*` and `trans_*` aliases and the generic `per_*_results` keys. Its annotated tables use `local_analysis_*` and `global_analysis_*` keys.
 
-The catalog began with an audit of `dev` commit `33d068dad7f8163c313bd6fa62aa45c6b35bffa2` and completed SCEPTRE, CLEANSER, enhancer-screen, Gasperini, and Replogle outputs. It is maintained against the current source; optional fields are not guaranteed in every assay. For a particular run, inspect its H5MU and recorded pipeline commit.
+During configured inference, the pipeline replaces the top-level `MuData.obs` with the selected design. Look in each modality’s `.obs` for earlier QC annotations. Check `MuData.uns['inference_continuous_covariates']` and `MuData.uns['inference_batch_covariate']` for retained terms. A constant batch can be dropped even when requested.
+
+The catalog began with an audit of `dev` commit `33d068dad7f8163c313bd6fa62aa45c6b35bffa2` and completed SCEPTRE, CLEANSER, enhancer-screen, Gasperini, and Replogle outputs. Optional fields vary by assay. For a particular run, inspect its H5MU and recorded pipeline commit.
 
 Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `external_*` fields are per-cell numeric annotations. The selected inference design is recorded in `MuData.uns`; review it before comparing runs.
 
@@ -34,7 +44,7 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 |---|---|---|---|---|---|
 | gene.X | RNA counts | sparse integer matrix | Always | Filtered cell-by-gene UMI count matrix; values remain counts rather than normalized expression. | RNA mapping and preprocessing |
 | guide.X | Guide counts | sparse integer matrix | Always | Raw cell-by-guide UMI count matrix before binary guide assignment. | Guide mapping |
-| guide.layers | guide_assignment | sparse binary matrix | After guide assignment | Final cell-by-guide assignment used by inference and QC; nonzero means that guide is assigned to the cell. | add_guide_assignment.py or CLEANSER integration |
+| guide.layers | guide_assignment | sparse binary matrix | After guide assignment | Final cell-by-guide assignment used by inference and QC; nonzero means that guide is assigned to the cell. | add_guide_assignment.py (R SCEPTRE) or CLEANSER integration |
 | guide.layers | guide_assignment_posteriors | sparse/dense float matrix | CLEANSER when emitted | Per-cell, per-guide assignment posterior/probability retained separately from the binary assignment. | CLEANSER integration |
 | hashing.X | Hash counts | sparse integer matrix | Hashing only | Cell-by-hashtag UMI count matrix carried through hashing demultiplexing. | Hash mapping/demultiplexing |
 
@@ -51,10 +61,10 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | gene.obs | total_gene_umis | integer | Always | Total RNA UMI count for the cell; renamed from total_counts. | Scanpy QC/create_mdata.py |
 | gene.obs | log1p_n_genes_by_counts | float | Always | Natural log of one plus the number of detected genes. | Scanpy QC |
 | gene.obs | log1p_total_counts | float | Always | Natural log of one plus total RNA counts. | Scanpy QC |
-| gene.obs | pct_counts_in_top_50_genes | float percent | Always | Percent of cell RNA counts contributed by its 50 most abundant genes. | Scanpy QC |
-| gene.obs | pct_counts_in_top_100_genes | float percent | Always | Percent of cell RNA counts contributed by its 100 most abundant genes. | Scanpy QC |
-| gene.obs | pct_counts_in_top_200_genes | float percent | Always | Percent of cell RNA counts contributed by its 200 most abundant genes. | Scanpy QC |
-| gene.obs | pct_counts_in_top_500_genes | float percent | Always | Percent of cell RNA counts contributed by its 500 most abundant genes. | Scanpy QC |
+| gene.obs | pct_counts_in_top_50_genes | float percent | At least 50 input features at RNA QC | Percent of cell RNA counts contributed by its 50 most abundant genes. | Scanpy QC |
+| gene.obs | pct_counts_in_top_100_genes | float percent | At least 100 input features at RNA QC | Percent of cell RNA counts contributed by its 100 most abundant genes. | Scanpy QC |
+| gene.obs | pct_counts_in_top_200_genes | float percent | At least 200 input features at RNA QC | Percent of cell RNA counts contributed by its 200 most abundant genes. | Scanpy QC |
+| gene.obs | pct_counts_in_top_500_genes | float percent | At least 500 input features at RNA QC | Percent of cell RNA counts contributed by its 500 most abundant genes. | Scanpy QC |
 | gene.obs | total_counts_mt | integer | Always | Total RNA UMIs assigned to mitochondrial genes. | Scanpy QC |
 | gene.obs | log1p_total_counts_mt | float | Always | Natural log of one plus mitochondrial RNA UMIs. | Scanpy QC |
 | gene.obs | percent_mito | float percent | Always | Percent of RNA counts from mitochondrial genes; renamed from pct_counts_mt. | preprocess_adata.py/create_mdata.py |
@@ -69,8 +79,7 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | guide.obs | batch_number | integer | Hashing workflows | One-based guide batch encoding added when hashing data are present. | create_mdata.py |
 | guide.obs | num_expressed_guides | integer | Always | Number of guides with at least one raw guide UMI in the cell; this is not the number of assigned guides. | create_mdata.py |
 | guide.obs | total_guide_umis | integer | Always | Sum of raw guide UMIs in the cell; this is not derived from guide_assignment. | create_mdata.py |
-| MuData.obs and modality obs | assigned_guides_before_qc | integer | After guide assignment | Number of nonzero calls in guide.layers['guide_assignment'] before applying GUIDE_ASSIGNMENT_max_guides_per_cell. | filter_guide_assignment_qc.py |
-| guide.obs | n_guides_assigned | integer | GUIDE_ASSIGNMENT_method = 'pysceptre' | Number of guides pysceptre's mixture model assigned to the cell (nonzero entries of guide.layers['guide_assignment']). | assign_grnas_pysceptre.py |
+| MuData.obs and modality obs | assigned_guides_before_qc | integer | After guide assignment | Nonzero assignment calls before the minimum and maximum guide-count checks. | filter_guide_assignment_qc.py |
 | MuData.obs and modality obs | clone_status | categorical | After clone detection (ENABLE_CLONE_REMOVAL) | Clone call for the cell: non_clonal, clonal_retained, clonal_removed, ambiguous_retained or ambiguous_removed. Written for every kept cell, including under CLONE_REMOVAL_action = 'mark_only'. | remove_clonal_cells.py |
 | MuData.obs and modality obs | is_clonal | boolean | After clone detection (ENABLE_CLONE_REMOVAL) | True when the cell's clone_size is at least CLONE_REMOVAL_min_clone_size. | remove_clonal_cells.py |
 | hashing.obs | batch | categorical | Hashing only | Input batch label for each hashtag-count row. | Hash mapping |
@@ -79,11 +88,24 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | hashing.obs | hto_type | string/categorical | Hashing after demultiplexing | HTO identity or demultiplexing class associated with cluster_id. | demultiplex_filter.py |
 | hashing.obs | hto_type_split | string/categorical | Hashing after demultiplexing | Normalized HTO class; multi-HTO labels are collapsed to multiplets and negatives remain negative. | demultiplex_filter.py |
 | hashing.obs | gmm_demux_confidence | float | Hashing after demultiplexing | GMM-Demux confidence for the selected deterministic fit. This is retained for QC but is not itself used as a cell filter. | demultiplex_filter.py |
-| hashing.obs | hto_positive_cells_post_clone | integer | Hashing after clone filtering | Number of positive singlet cells supporting this cell's HTO within its measurement set, recalculated after guide and clone filtering. | filter_hto_post_clone.py |
-| hashing.obs | hto_called_post_clone | boolean | Hashing after clone filtering | True when the cell is a positive singlet for an HTO meeting HTO_min_positive_cells in its measurement set. | filter_hto_post_clone.py |
+| hashing.obs | hto_positive_cells_post_clone | integer | Hashing after assignment QC, before clone removal | Positive singlets for this HTO in its measurement set when the hashing filter runs. The field name reflects an earlier processing order. | filter_hto_post_clone.py |
+| hashing.obs | hto_called_post_clone | boolean | Hashing after assignment QC, before clone removal | True when the cell is a positive singlet for an HTO meeting HTO_min_positive_cells in its measurement set. | filter_hto_post_clone.py |
 | gene.obs | cov_* | numeric or categorical | When supplied in samplesheet | Measurement-set-level custom annotations copied to RNA cells and available as PCA/UMAP colors; optional for inference. | parse_covariate.py |
 | gene.obs | external_* | finite numeric | Checkpoint continuation with covariates | Per-cell custom covariate keyed by the exact retained cell ID; passed to both inference methods after validation. | prepare_external_mudata.py |
 | MuData.obs | external_* | finite numeric | Checkpoint continuation with covariates | Top-level copy of validated per-cell external covariate for shared inference. | prepare_external_mudata.py |
+| gene.obs | log_total_gene_umis | float | When materialized for inference | Natural log of total_gene_umis. | inference_covariates.py |
+| gene.obs | log_total_guide_umis | float | When materialized for inference | Natural log of total_guide_umis with a lower bound of one before logging. | inference_covariates.py |
+| gene.obs | log_num_expressed_genes | float | When materialized for inference | Natural log of num_expressed_genes. | inference_covariates.py |
+| gene.obs | total_guide_umis | integer | When materialized for inference | Copy of the raw count total from guide.obs for the selected design. | inference_covariates.py |
+| gene.obs | assigned_guide_count | integer | When materialized for inference | Number of positive assignment calls used as a covariate. | inference_covariates.py |
+| gene.obs | percent_ribo | float | When materialized for inference | Selected ribosomal percentage derived from pct_counts_ribo or an accepted alias. | inference_covariates.py |
+| MuData.obs | total_guide_umis | numeric | When retained in the inference design | Guide count total. | inference_covariates.py |
+| MuData.obs | total_gene_umis | numeric | When retained in the inference design | RNA count total. | inference_covariates.py |
+| MuData.obs | num_expressed_genes | numeric | When retained in the inference design | Detected gene count. | inference_covariates.py |
+| MuData.obs | assigned_guide_count | numeric | When retained in the inference design | Number of positive assignment calls. | inference_covariates.py |
+| MuData.obs | percent_mito | numeric | When retained in the inference design | Mitochondrial percentage. | inference_covariates.py |
+| MuData.obs | percent_ribo | numeric | When retained in the inference design | Ribosomal percentage. | inference_covariates.py |
+| MuData.obs | cov_* | numeric | When retained in the inference design | Selected numeric or indicator columns from samplesheet covariates. | inference_covariates.py |
 
 ## Unstructured metadata
 
@@ -100,7 +122,7 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | gene.var | mt | boolean | Always | True when the gene symbol begins with MT-. | preprocess_adata.py |
 | gene.var | ribo | boolean | Always | True for ribosomal gene-symbol prefixes used by pipeline QC. | preprocess_adata.py |
 | gene.var | n_cells_by_counts | integer | Always | Number of retained cells with a nonzero count for the gene. | Scanpy QC |
-| gene.var | n_cells | integer | After gene filtering | Number of retained cells supporting the gene; used by the fractional minimum-cell filter. | preprocessing/aggregation |
+| gene.var | n_cells | integer | When present in input or earlier outputs | Legacy support count. Current RNA QC records n_cells_by_counts. | preprocessing/aggregation |
 | gene.var | mean_counts | float | Always | Mean raw RNA UMI count across retained cells. | Scanpy QC |
 | gene.var | log1p_mean_counts | float | Always | Natural log of one plus mean_counts. | Scanpy QC |
 | gene.var | pct_dropout_by_counts | float percent | Always | Percent of retained cells with zero counts for the gene. | Scanpy QC |
@@ -109,6 +131,11 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | gene.var | gene_chr | string/categorical | After GTF annotation | Chromosome/contig of the gene from the configured GTF. | create_mdata.py |
 | gene.var | gene_start | integer/float nullable | After GTF annotation | Gene start coordinate from the configured GTF. | create_mdata.py |
 | gene.var | gene_end | integer/float nullable | After GTF annotation | Gene end coordinate from the configured GTF. | create_mdata.py |
+| gene.var | detected_cells | integer | After pooled embedding QC | Cells with a nonzero count at this QC stage. | postconcat_embedding_qc.py |
+| gene.var | detected_fraction | float | After pooled embedding QC | Fraction of cells with a nonzero count at this QC stage. | postconcat_embedding_qc.py |
+| gene.var | canonical_intended_target | boolean | After pooled embedding QC | Whether the feature matched a canonical target during the rescue check. False when rescue is disabled. | postconcat_embedding_qc.py |
+| gene.var | assigned_target_positive_cells | integer | After pooled embedding QC | Assigned cells counted during the rescue check. Zero when rescue is disabled. | postconcat_embedding_qc.py |
+| gene.var | keep_reason | string | After pooled embedding QC | Reason for retention, global_prevalence or target_aware_rescue. | postconcat_embedding_qc.py |
 
 ## Guide fields
 
@@ -200,24 +227,32 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 |---|---|---|---|---|---|
 | guide.uns | capture_method | one-element string array | Always | Guide capture design, for example crop-seq or direct-capture. | create_mdata.py |
 | guide.uns | moi | one-element string array | Always | Recorded or inferred multiplicity-of-infection class: high or low. | create_mdata.py |
-| MuData.uns | pairs_to_test | DataFrame | Inference preparation only | Requested guide-gene pairs with guide_id and gene_id; used by SCEPTRE and native PerTurbo local/cis inference. | prepare_inference.py |
-| MuData.uns | guide_assignment_cell_filter | dictionary | After guide-assignment QC | Threshold and aggregate before/after cell counts for the maximum-assigned-guide filter. | filter_guide_assignment_qc.py |
-| MuData.uns | pysceptre_assignment | dictionary | GUIDE_ASSIGNMENT_method = 'pysceptre' | pysceptre guide-assignment settings: pysceptre_version, probability_threshold, n_nonzero_cells_cutoff, backup_threshold, categorical_covariates, design (column names) and n_jobs. | assign_grnas_pysceptre.py |
-| MuData.uns | inference_method | string | INFERENCE_method = 'pysceptre' | Inference method that wrote the result tables in this MuData; 'pysceptre' for the pysceptre branch. | inference_pysceptre.py |
-| MuData.uns | hto_post_clone_filter | dictionary | Hashing after clone filtering | Post-clone HTO support threshold, singlet policy, and aggregate before/after cell counts. | filter_hto_post_clone.py |
+| MuData.uns | pairs_to_test | DataFrame | From inference preparation onward when retained | Requested pairs with guide_id and gene_id. This table can remain in the final file. | prepare_inference.py |
+| MuData.uns | guide_assignment_cell_filter | dictionary | After guide-assignment QC | Minimum and maximum guide-count settings and aggregate cell counts before and after QC. | filter_guide_assignment_qc.py |
+| MuData.uns | hto_post_clone_filter | dictionary | Hashing after assignment QC, before clone removal | HTO threshold, singlet policy and counts. The legacy key is retained for compatibility. Earlier builds incorrectly recorded this step as following clone removal. | filter_hto_post_clone.py |
 | MuData.uns | external_covariates | list of strings | Checkpoint continuation | Names of validated external_* covariates included in the continued MuData. | prepare_external_mudata.py |
 | MuData.uns | preinference_parent_sha256 | SHA-256 string | Checkpoint continuation | Hash of the immutable parent checkpoint MuData used for this continuation. | prepare_external_mudata.py |
-| MuData.uns | inference_continuous_covariates | list of strings | Configured default inference | Continuous covariate columns passed to PerTurbo after shared design validation. | inference_covariates.py |
-| MuData.uns | inference_batch_covariate | string | Configured default inference | Batch factor passed to PerTurbo; empty when disabled. | inference_covariates.py |
-| MuData.uns | inference_covariate_config | list of strings | Configured default inference | Resolved INFERENCE_COV_* options used to build the shared SCEPTRE/PerTurbo design. | inference_covariates.py |
-| MuData.uns | local_analysis_per_guide_results | DataFrame | Current final default inference | Merged local/cis guide-gene results and annotations. | merge_local_global_results.py |
-| MuData.uns | local_analysis_per_element_results | DataFrame | Current final default inference | Merged local/cis target-element-gene results aggregated across guides. | merge_local_global_results.py |
-| MuData.uns | global_analysis_per_guide_results | DataFrame | Current final default inference | Global/trans all-by-all PerTurbo guide-gene results and annotations. | merge_local_global_results.py |
-| MuData.uns | global_analysis_per_element_results | DataFrame | Current final default inference | Global/trans all-by-all PerTurbo element-gene results aggregated across guides. | merge_local_global_results.py |
+| MuData.uns | inference_continuous_covariates | list of strings | Configured inference | Names of retained continuous design columns, including log-transformed counts. | inference_covariates.py |
+| MuData.uns | inference_batch_covariate | string | Configured inference | Batch column name, or an empty string if disabled, unavailable or constant. | inference_covariates.py |
+| MuData.uns | inference_covariate_config | list of strings | Configured inference | Requested settings as key=value strings. The retained design can omit constant terms. | inference_covariates.py |
+| MuData.uns | local_analysis_per_guide_results | DataFrame | Default inference or optional PerTurbo H5MU with local results | Local per-guide results. The default merger adds annotations and combines R SCEPTRE and PerTurbo metrics. | merge_local_global_results.py or perturbo_v2_pipeline_adapter.py |
+| MuData.uns | local_analysis_per_element_results | DataFrame | Default inference or optional PerTurbo H5MU with local results | Local per-element results. The default merger adds annotations and combines R SCEPTRE and PerTurbo metrics. | merge_local_global_results.py or perturbo_v2_pipeline_adapter.py |
+| MuData.uns | global_analysis_per_guide_results | DataFrame | Default inference or optional PerTurbo H5MU | Global per-guide PerTurbo results. The default merger adds annotations. | merge_local_global_results.py or perturbo_v2_pipeline_adapter.py |
+| MuData.uns | global_analysis_per_element_results | DataFrame | Default inference or optional PerTurbo H5MU | Global per-element PerTurbo results. The default merger adds annotations. | merge_local_global_results.py or perturbo_v2_pipeline_adapter.py |
 | MuData.uns | cis_per_guide_results | DataFrame | Legacy output alias | Older name for local per-guide results; read for backward compatibility. | legacy pipeline |
 | MuData.uns | cis_per_element_results | DataFrame | Legacy output alias | Older name for local per-element results; read for backward compatibility. | legacy pipeline |
 | MuData.uns | trans_per_guide_results | DataFrame | Legacy output alias | Older name for global per-guide results; read for backward compatibility. | legacy pipeline |
 | MuData.uns | trans_per_element_results | DataFrame | Legacy output alias | Older name for global per-element results; read for backward compatibility. | legacy pipeline |
+| MuData.uns | assigned_guide_filter_applied | boolean | After assignment concatenation | Whether the assigned-guide requirement was enabled. | mudata_concat.py |
+| MuData.uns | assigned_guide_filter_source | string | After assignment concatenation | Matrix used to count assignments. | mudata_concat.py |
+| MuData.uns | n_cells_before_assigned_guide_filter | integer | After assignment concatenation | Cells entering this filter. | mudata_concat.py |
+| MuData.uns | n_cells_after_assigned_guide_filter | integer | After assignment concatenation | Cells leaving this filter. | mudata_concat.py |
+| MuData.uns | n_cells_with_assigned_guide | integer | After assignment concatenation | Input cells with at least one assignment. | mudata_concat.py |
+| MuData.uns | n_cells_without_assigned_guide | integer | After assignment concatenation | Input cells with no assignments. | mudata_concat.py |
+| MuData.uns | frac_cells_with_assigned_guide | float | After assignment concatenation | Fraction of input cells with at least one assignment. | mudata_concat.py |
+| MuData.uns | clone_removal | dictionary | After clone detection | Action, settings and aggregate cell counts from this stage. | remove_clonal_cells.py |
+| MuData.uns | per_guide_results | DataFrame | Method-specific task H5MU when written | Per-guide results for the selected method or method combination. The default merger removes this key. | merge_sceptre_chunk_results.py, merge_method_results.py or perturbo_v2_pipeline_adapter.py |
+| MuData.uns | per_element_results | DataFrame | Method-specific task H5MU when written | Per-element results for the selected method or method combination. The default merger removes this key. | merge_sceptre_chunk_results.py, merge_method_results.py or perturbo_v2_pipeline_adapter.py |
 
 ## Result columns
 
@@ -263,3 +298,9 @@ Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `ex
 | per-element annotations | genomic_element_name | string | Current annotated element tables | Human-readable/catalog element name. | build_catalog_per_element_output.py |
 | per-element annotations | guide_ids | delimited string | Current annotated element tables | Guide identifiers aggregated into the element. | analysis_output_formatting.py |
 | per-element annotations | num_guides | integer | Current annotated element tables | Number of guides represented by the element. | analysis_output_formatting.py |
+| per-element results | gene_id | string | All per-element tables | Tested gene identifier. | analysis_output_formatting.py |
+| R SCEPTRE result metrics | fold_change | float | R SCEPTRE task tables | Estimated fold change. | inference_sceptre.R |
+| R SCEPTRE result metrics | se_fold_change | float | R SCEPTRE task tables | Standard error of the fold change. | inference_sceptre.R |
+| R SCEPTRE result metrics | log2_fc | float | R SCEPTRE task tables | Base-two logarithm of the fold change. | inference_sceptre.R |
+| R SCEPTRE result metrics | p_value | float | R SCEPTRE task tables | Raw p-value. | inference_sceptre.R |
+| R SCEPTRE result metrics | q_value | float | R SCEPTRE task tables | Adjusted p-value. | merge_sceptre_chunk_results.py |

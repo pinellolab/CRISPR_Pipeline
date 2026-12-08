@@ -1101,11 +1101,11 @@ def collect_additional_qc_blocks(additional_qc_dir):
             after = int(ordered.groupby("measurement_set").tail(1)["cells_after"].sum())
             highlight = f"Cells: {human_format(before)} → {human_format(after)}"
         blocks.append(new_block(
-            "Hashing", "Post-clone HTO filtering", "HTO support and singlet retention",
+            "Hashing", "HTO filtering", "HTO support and singlet retention",
             highlight, bool(highlight), table=hto_filter_flow,
-            table_description="Per-measurement-set HTO support and singlet filters after clone removal",
+            table_description="Per-measurement-set HTO support and singlet filters before optional clone removal",
             image=hto_filter_images,
-            image_description=["Post-clone HTO support, singlet counts, and sequential filtering flow."] * len(hto_filter_images),
+            image_description=["HTO support, singlet counts, and sequential filtering flow."] * len(hto_filter_images),
         ))
 
     # Optional clone detection/removal QC

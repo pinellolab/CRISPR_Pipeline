@@ -1,7 +1,9 @@
 # Gasperini at-scale K562 CRISPRi
 
-These files are distributed with `main` and in the website ZIP. They were
-prepared for CRISPR Pipeline **v1.1.0**. Check the defaults for your checkout.
+This example follows `main`. Its configuration declares **v1.1.0**, but the
+Git tag `v1.1.0` predates the example. Keep the full commit used to package
+the example separate from the original study revision. See the
+[reproducibility guide](https://pinellolab.github.io/CRISPR_Pipeline/reproducibility/).
 
 Based on the full-input November 2026
 `rerun_paper_filters_20261123` analysis. The samplesheet covers 32 measurement

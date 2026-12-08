@@ -1,4 +1,4 @@
-# CRISPR Pipeline live-dashboard plugin
+# UniPerturb live-dashboard plugin
 
 ## Summary
 
@@ -29,10 +29,11 @@ export NXF_PLUGINS_DIR=/shared/path/nextflow-plugins
 bash run_support/install_dashboard_plugin.sh
 ```
 
-Then add `-c conf/dashboard_plugin.config` to the normal `nextflow run`
-command. This is an opt-in configuration until the plugin is published to the
-registry; enabling an unpublished plugin by default would make new online
-installs fail before the analysis begins.
+The root `nextflow.config` already includes `conf/dashboard_plugin.config`.
+Do not pass the plugin config a second time. It can overwrite your site
+settings. The default observer attempts W&B upload when credentials are
+available. For local HTML only, put `params.DASHBOARD_PLUGIN.upload = false`
+in your site config. See the [installation guide](../../docs/plugin-installation.md).
 
 The renderer runs inside the pinned pipeline image by default. Set
 `params.DASHBOARD_PLUGIN.rendererCommand` to a list of command tokens when the execution
@@ -48,7 +49,7 @@ Apptainer/Singularity library. Otherwise the plugin uses the pinned OCI URI.
 ```groovy
 params.DASHBOARD_PLUGIN = [
     enabled: true,
-    upload: true,                 // optional W&B; falls back to local HTML
+    upload: false,                // keep the dashboard local
     tokenEnv: 'WB_IGVF',
     server: [
         enabled: true,
@@ -81,9 +82,8 @@ in `pinellolab/CRISPR_Pipeline` (never commit it). Then manually run the
 **Build dashboard plugin** workflow on the reviewed branch and enter `0.1.2`
 in its `publish_version` input. Pushes and pull requests build and test only;
 they never publish. After publication, verify that a fresh Nextflow plugin
-cache can resolve `nf-crispr-dashboard@0.1.2` before enabling the plugin in
-the pipeline's default configuration.
+cache can resolve `nf-crispr-dashboard@0.1.2` before retiring the bundled installer.
 
 ## License
 
-MIT, as specified in the CRISPR Pipeline repository's `LICENSE` file.
+MIT, as specified in the UniPerturb repository's `LICENSE` file.

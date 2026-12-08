@@ -70,39 +70,25 @@ delegation cannot hide the workflow's final status. Keep the launcher log at
 `<launchDir>/.nextflow.log` so the completion step can publish the required
 `pipeline_info/nextflow.log` into the IGVF package.
 
-Keep `NXF_PLUGINS_DIR` exported in the shell that starts Nextflow. With a
-custom config stack, load the plugin config before the generated
-provenance config, for example:
+Keep `NXF_PLUGINS_DIR` exported in the shell that starts Nextflow.
+The root configuration already loads `conf/dashboard_plugin.config`.
+**Do not load it again after your site configuration.** A second include
+can reset your overrides, including a decision to disable W&B upload.
+
+For local HTML only, add `params.DASHBOARD_PLUGIN.upload = false` to your
+site config. From the checkout, check that the effective settings show
+`upload:false` before running. Use the same overlays in the same order
+and select your actual profile.
 
 ```bash
-nextflow \
-  -c /absolute/path/dataset.resources.config \
-  -c /absolute/path/CRISPR_Pipeline/conf/dashboard_plugin.config \
-  run /absolute/path/CRISPR_Pipeline/main.nf \
-  -params-file /absolute/path/dataset.params.json \
-  --input /absolute/path/samplesheet.csv \
-  --outdir /absolute/path/results \
-  --ANALYSIS_mode full \
-  -work-dir /absolute/path/work \
-  -name example_full_01
+nextflow -c /absolute/path/site.config config . -profile local -flat | grep '^params.DASHBOARD_PLUGIN'
 ```
 
-The example omits site-specific executor, container-storage, and provenance
-configs; follow the [run recipes](run-recipes.md) for those. On the Pinello
-local server, source `run_support/container_storage.sh` **immediately before
-every launch or resume**, check its return status, and add
-`run_support/container_storage.config` after dataset resources and before
-`provenance.generated.config`. Record the plugin config, installer, archive,
-storage files, and run wrapper as provenance artifacts. A remote SLURM or
-cloud site needs its own accessible storage paths; do not copy Pinello paths.
-
-The release config enables local HTML generation and attempts W&B upload with
-the token environment variable `WB_IGVF`. Do not put a token in a config or
-command line. Without a working W&B token, keep or set `upload: false` in a
-run-specific config override; local HTML still works. The final self-contained
-file is `results/pipeline_dashboard/execution_dashboard.html`. See the
-[live dashboard guide](live_wandb_execution_dashboard.md) for optional local
-HTTP serving, port forwarding, authentication, and update behavior.
+By default the observer looks for a W&B token in `WB_IGVF`. Keep tokens out
+of config files and command lines. See [monitoring settings](telemetry.md)
+for other services and the [run recipes](run-recipes.md) for site overrides.
+The [execution dashboard](live_wandb_execution_dashboard.md) is saved to
+`pipeline_dashboard/execution_dashboard.html` under your output directory.
 
 The release uses the bundled plugin archive for installation. The source and publishing
 instructions are in `plugins/nf-crispr-dashboard/README.md`.
@@ -120,7 +106,7 @@ For a local image, use an absolute path such as
 observer handles absolute image paths directly. A site with only Singularity
 can set `params.DASHBOARD_PLUGIN.rendererCommand` to a command prefix that
 runs Python in the compatible image and binds the required paths. See the
-[dashboard guide](live_wandb_execution_dashboard.md) for renderer settings.
+[plugin source guide](https://github.com/pinellolab/CRISPR_Pipeline/blob/main/plugins/nf-crispr-dashboard/README.md) for renderer settings.
 
 ## Clean-install verification
 

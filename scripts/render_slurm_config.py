@@ -39,7 +39,7 @@ def render():
     seen = set()
 
     lines = [
-        f"// CRISPR Pipeline v{version} · Slurm defaults and optional settings",
+        f"// UniPerturb v{version} · Slurm defaults and optional settings",
         "// Use with the pinned release: nextflow run main.nf -profile slurm -c nextflow_slurm_all_options.config",
         "// Add absolute --input and --outdir paths on the launch command.",
         "// Uncomment only intended overrides. The commented values show defaults from nextflow.config.",

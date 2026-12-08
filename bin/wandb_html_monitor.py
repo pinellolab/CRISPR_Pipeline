@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-open W&B publisher for one live CRISPR Pipeline HTML dashboard."""
+"""Fail-open W&B publisher for one live UniPerturb HTML dashboard."""
 
 from __future__ import annotations
 

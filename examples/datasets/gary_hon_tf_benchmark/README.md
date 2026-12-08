@@ -1,7 +1,9 @@
 # Gary Hon WTC11 TF perturbation benchmark
 
-These files are distributed with `main` and in the website ZIP. They were
-prepared for CRISPR Pipeline **v1.1.0**. Check the defaults for your checkout.
+This example follows `main`. Its configuration declares **v1.1.0**, but the
+Git tag `v1.1.0` predates the example. Keep the full commit used to package
+the example separate from the original study revision. See the
+[reproducibility guide](https://pinellolab.github.io/CRISPR_Pipeline/reproducibility/).
 
 The input and settings come from the completed
 October 2026 full-depth TF benchmark `garyhondataset_dashboard_calibration_20261022_01`.

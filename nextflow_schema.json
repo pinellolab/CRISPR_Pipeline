@@ -1,8 +1,8 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://raw.githubusercontent.com/pinellolab/CRISPR_Pipeline/main/nextflow_schema.json",
-    "title": "CRISPR Pipeline parameters",
-    "description": "Pipeline parameters for single-cell Perturb-seq CRISPR screen processing, guide assignment, inference, and optional evaluation outputs.",
+    "title": "UniPerturb parameters",
+    "description": "UniPerturb is the official IGVF Perturb-seq pipeline.",
     "type": "object",
     "additionalProperties": true,
     "$defs": {
@@ -109,12 +109,12 @@
                     "default": 20,
                     "minimum": 1,
                     "description": "Minimum positive singlet cells required to call an HTO within a measurement set.",
-                    "help_text": "Calculated after guide-assignment QC and optional clone removal, so HTO support reflects only cells eligible for inference. Cells assigned to an HTO below this support are removed."
+                    "help_text": "Calculated after guide-assignment QC and before optional clone removal. Cells assigned to an HTO below this support are removed."
                 },
                 "HTO_keep_singlets_only": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Retain only positive HTO singlets after post-clone HTO support filtering.",
+                    "description": "Retain only positive HTO singlets after HTO support filtering and before optional clone removal.",
                     "help_text": "When enabled, HTO-negative and HTO-multiplet cells are removed after under-supported HTO calls are excluded."
                 },
                 "ENABLE_SCRUBLET": {
@@ -505,20 +505,20 @@
                     "default": "sceptre",
                     "enum": [
                         "sceptre",
-                        "cleanser",
-                        "pysceptre"
+                        "cleanser"
                     ],
-                    "description": "Method used to assign guide RNAs to cells."
+                    "description": "Guide assignment uses R SCEPTRE by default. CLEANSER is also available."
                 },
                 "GUIDE_ASSIGNMENT_capture_method": {
                     "type": "string",
-                    "default": "crop-seq",
+                    "default": "CROP-seq",
                     "enum": [
+                        "CROP-seq",
                         "crop-seq",
                         "direct-capture"
                     ],
                     "description": "Guide capture method recorded in MuData and passed to CLEANSER when GUIDE_ASSIGNMENT_method is cleanser.",
-                    "help_text": "CLEANSER supports crop-seq and direct-capture models. The pipeline passes this value directly as a CLEANSER command-line flag: crop-seq becomes --crop-seq and direct-capture becomes --direct-capture. Use crop-seq for CROP-seq-style libraries where the guide RNA is captured through the transcript, and direct-capture for direct guide-capture assays."
+                    "help_text": "The root configuration records CROP-seq. For CLEANSER, explicitly select lowercase crop-seq or direct-capture. The pipeline passes this value directly as a CLEANSER command-line flag: crop-seq becomes --crop-seq and direct-capture becomes --direct-capture. Use crop-seq for CROP-seq-style libraries where the guide RNA is captured through the transcript, and direct-capture for direct guide-capture assays."
                 },
                 "GUIDE_ASSIGNMENT_cleanser_probability_threshold": {
                     "type": "number",
@@ -528,41 +528,21 @@
                     "description": "Probability threshold passed to Cleanser guide assignment."
                 },
                 "GUIDE_ASSIGNMENT_SCEPTRE_probability_threshold": {
-                    "type": "number",
-                    "default": 0.8,
+                    "type": ["number", "string"],
+                    "pattern": "^default$",
+                    "default": "default",
+                    "help_text": "The literal default leaves this argument to the installed R SCEPTRE package.",
                     "minimum": 0,
                     "maximum": 1,
                     "description": "Posterior probability threshold for SCEPTRE mixture-based guide assignment."
                 },
                 "GUIDE_ASSIGNMENT_SCEPTRE_n_em_rep": {
-                    "type": "integer",
-                    "default": 5,
+                    "type": ["integer", "string"],
+                    "pattern": "^default$",
+                    "default": "default",
+                    "help_text": "The literal default leaves this argument to the installed R SCEPTRE package.",
                     "minimum": 1,
                     "description": "Number of EM initializations passed to SCEPTRE guide assignment."
-                },
-                "GUIDE_ASSIGNMENT_PYSCEPTRE_covariates": {
-                    "type": "string",
-                    "default": "batch",
-                    "description": "Comma-separated categorical covariates for pysceptre mixture-based guide assignment, looked up in obs and falling back to gene.obs. Requires an environment with pysceptre 0.6.0."
-                },
-                "GUIDE_ASSIGNMENT_PYSCEPTRE_probability_threshold": {
-                    "type": "number",
-                    "default": 0.8,
-                    "minimum": 0,
-                    "maximum": 1,
-                    "description": "Posterior probability threshold for pysceptre mixture-based guide assignment."
-                },
-                "GUIDE_ASSIGNMENT_PYSCEPTRE_n_nonzero_cells_cutoff": {
-                    "type": "integer",
-                    "default": 10,
-                    "minimum": 0,
-                    "description": "Minimum nonzero-count cells a gRNA needs before pysceptre fits its mixture model; below this the backup rule is used."
-                },
-                "GUIDE_ASSIGNMENT_PYSCEPTRE_backup_threshold": {
-                    "type": "number",
-                    "default": 5,
-                    "minimum": 0,
-                    "description": "Guide UMI count a cell needs to be assigned under pysceptre's backup rule."
                 },
                 "GUIDE_ASSIGNMENT_max_guides_per_cell": {
                     "type": "integer",
@@ -617,11 +597,10 @@
                         "default",
                         "sceptre",
                         "perturbo",
-                        "pysceptre",
                         "sceptre,perturbo"
                     ],
-                    "description": "Inference method to run.",
-                    "help_text": "default runs local SCEPTRE, local PerTurbo, global PerTurbo, and writes the merged local/global output tables. sceptre runs SCEPTRE only. perturbo runs PerTurbo only. pysceptre runs the Python port of SCEPTRE only. sceptre,perturbo runs both methods on the same cis pair set."
+                    "description": "Full runs use R SCEPTRE and PerTurbo by default.",
+                    "help_text": "default runs local R SCEPTRE, local PerTurbo, global PerTurbo, and writes the merged local/global output tables. sceptre runs R SCEPTRE only. perturbo runs PerTurbo only. Direct MuData inference and checkpoint continuation require default inference and pairing. sceptre,perturbo runs both methods on the same cis pair set."
                 },
                 "INFERENCE_COV_MITOCHONDRIAL": {"type": "boolean", "default": false, "description": "Optionally condition both inference methods on the pre-feature-filter mitochondrial fraction."},
                 "INFERENCE_COV_BATCH": {"type": "boolean", "default": true, "description": "Condition both methods on measurement-set batch; set false only after considering confounding."},
@@ -636,7 +615,7 @@
                         "null"
                     ],
                     "format": "file-path",
-                    "default": null,
+                    "default": "",
                     "description": "Input MuData file for -entry INFERENCE_FROM_MUDATA runs."
                 },
                 "ANALYSIS_mode": {
@@ -682,9 +661,9 @@
                         "null"
                     ],
                     "format": "file-path",
-                    "default": null,
+                    "default": "path/to/file.csv",
                     "description": "CSV file containing predefined guide-target pairs.",
-                    "help_text": "Required when INFERENCE_target_guide_pairing_strategy is predefined_pairs."
+                    "help_text": "Replace the placeholder path with a real CSV when INFERENCE_target_guide_pairing_strategy is predefined_pairs."
                 },
                 "INFERENCE_max_target_distance_bp": {
                     "type": "integer",
@@ -749,7 +728,7 @@
                 },
                 "INFERENCE_PERTURBO_GUIDE_GPU": {
                     "type": "string",
-                    "default": "1",
+                    "default": "0",
                     "description": "CUDA device ID used by the local/cis guide fit when parallel fits are enabled."
                 },
                 "INFERENCE_PERTURBO_JAX_CACHE_DIR": {
@@ -795,56 +774,6 @@
                     "type": "string",
                     "default": "normal",
                     "description": "Perturbation-effect prior passed to PerTurbo v2."
-                },
-                "INFERENCE_PYSCEPTRE_min_cells_per_target": {
-                    "type": "integer",
-                    "default": 50,
-                    "minimum": 1,
-                    "description": "Minimum cells carrying a target's guides (or, per-guide, one guide) for pysceptre to test it."
-                },
-                "INFERENCE_PYSCEPTRE_n_nonzero_trt_thresh": {
-                    "type": "integer",
-                    "default": 7,
-                    "minimum": 0,
-                    "description": "pysceptre pairwise QC: minimum nonzero-response treated cells for a pair to be tested."
-                },
-                "INFERENCE_PYSCEPTRE_n_nonzero_cntrl_thresh": {
-                    "type": "integer",
-                    "default": 7,
-                    "minimum": 0,
-                    "description": "pysceptre pairwise QC: minimum nonzero-response control cells for a pair to be tested."
-                },
-                "INFERENCE_PYSCEPTRE_cellwise_qc_range": {
-                    "type": "string",
-                    "default": "0.01,0.99",
-                    "description": "Comma-separated low,high quantiles for pysceptre's cellwise QC on response UMIs and detected genes."
-                },
-                "INFERENCE_PYSCEPTRE_alpha": {
-                    "type": "number",
-                    "default": 0.05,
-                    "description": "Benjamini-Hochberg significance threshold for pysceptre discovery results."
-                },
-                "INFERENCE_PYSCEPTRE_seed": {
-                    "type": "integer",
-                    "default": 4,
-                    "description": "Seed for pysceptre's resampling and matched-calibration group draws."
-                },
-                "INFERENCE_PYSCEPTRE_per_guide": {
-                    "type": "boolean",
-                    "default": true,
-                    "description": "Also test each targeting guide on its own cells as a singleton target, beside the per-element tests."
-                },
-                "INFERENCE_PYSCEPTRE_calibration_group_size": {
-                    "type": "integer",
-                    "default": 6,
-                    "minimum": 1,
-                    "description": "Non-targeting guides grouped per synthetic calibration target."
-                },
-                "INFERENCE_PYSCEPTRE_calibration_groups_per_gene": {
-                    "type": "integer",
-                    "default": 3,
-                    "minimum": 1,
-                    "description": "Synthetic calibration targets drawn per tested response gene."
                 },
                 "ENABLE_NTC_CALIBRATION": {
                     "type": "boolean",
@@ -968,7 +897,7 @@
             "properties": {
                 "ENABLE_BENCHMARK": {
                     "type": "boolean",
-                    "default": true,
+                    "default": false,
                     "description": "Run the transcription factor benchmark workflow after inference."
                 },
                 "ENCODE_BED_DIR": {
