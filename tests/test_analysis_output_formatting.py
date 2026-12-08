@@ -62,3 +62,15 @@ def test_make_h5mu_safe_dataframe_categorizes_low_cardinality_columns():
     assert isinstance(safe["pair_type"].dtype, pd.CategoricalDtype)
     assert safe["pair_type"].tolist() == results["pair_type"].tolist()
     assert safe["guide_id"].dtype == object
+
+
+def test_h5mu_fills_missing_text_categories_only():
+    frame = pd.DataFrame({
+        "label": pd.Categorical(["", "label", None]),
+        "number": pd.Categorical([1, 2, None]),
+    })
+    safe = make_h5mu_safe_dataframe(frame)
+    assert safe["label"].tolist() == ["", "label", ""]
+    assert safe["label"].dtype.name == "category"
+    pd.testing.assert_series_equal(safe["number"], frame["number"])
+    assert pd.isna(frame["label"].iloc[-1])

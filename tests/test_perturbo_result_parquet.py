@@ -47,7 +47,8 @@ def test_parquet_result_roundtrip(tmp_path):
     write_result_table(expected, output)
     observed = read_result_table(output)
 
-    pd.testing.assert_frame_equal(observed, expected, check_dtype=False)
+    expected["gene_id"] = expected["gene_id"].astype("category")
+    pd.testing.assert_frame_equal(observed, expected)
 
 
 def test_add_results_normalizes_mixed_chromosome_values_for_h5mu(tmp_path):

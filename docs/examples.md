@@ -13,6 +13,12 @@ The same page explains its basic and advanced parameters.
 
 ## Study inputs
 
+**Check access before downloading.** The Gasperini and Replogle input notes
+link to public study records. The Gary Hon bundle contains metadata and file
+identifiers, but its three IGVF measurement sets currently require access.
+To explore results without credentials, see the [results gallery](output-gallery.md)
+or the [dashboard snapshots](temporary-benchmarks.md).
+
 Each ZIP contains the assay config, samplesheet, measurement-set
 metadata, guide metadata, and modality SeqSpecs. The Gary Hon example also
 includes HTO metadata and a FASTQ accession manifest. Get the reads and cell-barcode
@@ -64,7 +70,7 @@ For smaller format references, see the [minimal RNA/guide samplesheet](https://p
 
 ## Completed benchmark output
 
-The [Gary Hon full-depth benchmark on Synapse](https://www.synapse.org/Synapse:syn78349990)
+The [Gary Hon full-depth benchmark on Synapse (access required)](https://www.synapse.org/Synapse:syn78349990)
 contains the completed inference MuData, Parquet tables, QC archive, dashboard,
 and run provenance. See the [results gallery](output-gallery.md) for plots
 and the [output guide](output.md) for file definitions.

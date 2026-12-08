@@ -125,12 +125,6 @@ def write_parquet_dataframe_to_uns(
     )
     temporary_key = f"__{key}_streaming_tmp"
     string_dtype = h5py.string_dtype(encoding="utf-8")
-    polars_signed_types = {
-        1: pl.Int8,
-        2: pl.Int16,
-        4: pl.Int32,
-        8: pl.Int64,
-    }
 
     with h5py.File(h5mu_path, "r+") as handle:
         if "uns" not in handle:
@@ -161,18 +155,24 @@ def write_parquet_dataframe_to_uns(
         for column_index, name in enumerate(column_names, start=1):
             source_dtype = schema[name]
             if source_dtype in (pl.String, pl.Categorical, pl.Enum):
-                series = (
-                    scan.select(pl.col(name).cast(pl.Categorical))
+                # Keep codes and labels from the same Arrow dictionary. Polars
+                # physical codes may refer to a shared cache, and the distinct
+                # values in a column need not follow that cache's order.
+                column = pl.col(name)
+                if source_dtype == pl.String:
+                    column = column.cast(pl.Categorical)
+                encoded = (
+                    scan.select(column)
                     .collect(**COLLECT_ENGINE)[name]
+                    .rechunk()
+                    .to_arrow()
                 )
-                categories_values = series.cat.get_categories().to_list()
+                categories_values = encoded.dictionary.to_pylist()
                 code_dtype = _categorical_code_dtype(len(categories_values))
-                polars_code_dtype = polars_signed_types[code_dtype.itemsize]
                 codes_values = (
-                    series.to_physical()
-                    .cast(polars_code_dtype)
+                    encoded.indices.cast(code_dtype.name)
                     .fill_null(-1)
-                    .to_numpy()
+                    .to_numpy(zero_copy_only=False)
                 )
                 group = frame.create_group(name)
                 group.attrs["encoding-type"] = "categorical"
@@ -190,7 +190,7 @@ def write_parquet_dataframe_to_uns(
                 )
                 categories.attrs["encoding-type"] = "string-array"
                 categories.attrs["encoding-version"] = "0.2.0"
-                del series, categories_values, codes_values
+                del encoded, categories_values, codes_values
             else:
                 series = scan.select(name).collect(**COLLECT_ENGINE)[name]
                 has_nulls = series.null_count() > 0

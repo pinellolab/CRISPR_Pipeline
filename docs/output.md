@@ -6,6 +6,12 @@ This document describes the output produced by the pipeline.
 
 All paths are relative to the directory supplied with `--outdir`.
 
+When reading Parquet output, treat text labels as dictionary-encoded strings.
+A label column that mixes numbers and text is written as text, with missing
+values kept separate from empty strings. For example, `8` and `"8"` share the
+same label, while `"chr8"` remains distinct. The pandas export to MuData
+uses an empty string for missing text in the result tables.
+
 ## IGVF upload layout
 
 `OUTPUT_IGVF_PACKAGE=true` is the default for a complete `ANALYSIS_mode=full`

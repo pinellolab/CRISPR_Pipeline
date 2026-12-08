@@ -15,7 +15,7 @@ BIN_DIR = REPO_ROOT / "bin"
 if str(BIN_DIR) not in sys.path:
     sys.path.insert(0, str(BIN_DIR))
 
-from mudata_uns_io import write_uns_patch
+from mudata_uns_io import write_parquet_dataframe_to_uns, write_uns_patch
 
 
 def _make_mudata(path, n_obs=200, n_var=50):
@@ -73,3 +73,34 @@ def test_write_uns_patch_same_path_updates_in_place(tmp_path):
     result = mu.read_h5mu(path)
     assert "new_key" in result.uns
     assert "keep_me" in result.uns
+
+
+def test_streamed_categories_preserve_labels_nulls_and_unused_levels(tmp_path):
+    pl = pytest.importorskip("polars")
+    pytest.importorskip("pyarrow")
+    path = tmp_path / "table.h5mu"
+    source = tmp_path / "table.parquet"
+    _make_mudata(path, n_obs=2, n_var=2)
+
+    # Keep unrelated categories alive in the shared cache. Neither the
+    # physical codes nor the order of first appearance is a local dictionary.
+    unrelated = pl.Series([f"other-{i}" for i in range(150)], dtype=pl.Categorical)
+    levels = ["blue", *[f"unused-{i}" for i in range(130)], "red"]
+    labels = ["red", None, "blue", "red", None]
+    pl.DataFrame({
+        "text": pl.Series(labels, dtype=pl.String),
+        "category": pl.Series(labels, dtype=pl.Categorical),
+        "fixed": pl.Series(labels, dtype=pl.Enum(levels)),
+        "missing": pl.Series([None] * len(labels), dtype=pl.String),
+    }).write_parquet(source, row_group_size=2)
+
+    write_parquet_dataframe_to_uns(path, "table", source)
+    result = mu.read_h5mu(path).uns["table"]
+    for name in ("text", "category", "fixed"):
+        values = result[name].astype(object)
+        assert values.where(values.notna(), None).tolist() == labels
+        assert result[name].cat.codes.tolist()[1::3] == [-1, -1]
+    assert result["fixed"].cat.categories.tolist() == levels
+    assert result["fixed"].cat.codes.tolist() == [131, -1, 0, 131, -1]
+    assert result["missing"].isna().all()
+    assert not set(unrelated.to_list()).intersection(result["category"].cat.categories)

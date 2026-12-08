@@ -1,6 +1,9 @@
 # Replogle K562 day-6 essential-gene Perturb-seq
 
-For CRISPR Pipeline **v1.1.0**. The samplesheet comes from the October 2026
+These files are distributed with `main` and in the website ZIP. They were
+prepared for CRISPR Pipeline **v1.1.0**. Check the defaults for your checkout.
+
+The samplesheet comes from the October 2026
 pre-inference run that supplied the subsequent full inference.
 It covers 48 GEM groups with 384 RNA and 192 guide rows. The included
 hg38 guide metadata preserves the dual-guide construct identities.

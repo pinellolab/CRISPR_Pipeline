@@ -149,6 +149,15 @@ def make_h5mu_safe_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     for col in out.columns:
         series = out[col]
+        if isinstance(series.dtype, pd.CategoricalDtype):
+            # Parquet text arrives dictionary encoded. Preserve the compact
+            # codes and apply the same missing token as for plain text.
+            levels = series.cat.categories
+            if levels.inferred_type in ("string", "empty") and series.hasnans:
+                if MISSING_TOKEN not in levels:
+                    series = series.cat.add_categories([MISSING_TOKEN])
+                out[col] = series.fillna(MISSING_TOKEN)
+            continue
         if pd.api.types.is_string_dtype(series.dtype) or pd.api.types.is_object_dtype(
             series.dtype
         ):
