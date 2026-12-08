@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://pinellolab.github.io/CRISPR_Pipeline/">
-    <img src="images/uniperturb.png" width="260" alt="UniPerturb unicorn with a DNA double-helix horn and a mane of guide RNA hairpins">
+    <img src="images/uniperturb.svg" width="260" alt="UniPerturb unicorn with a DNA double-helix horn and a mane of guide RNA hairpins">
   </a>
 </p>
 
