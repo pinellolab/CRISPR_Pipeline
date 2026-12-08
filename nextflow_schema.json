@@ -109,12 +109,12 @@
                     "default": 20,
                     "minimum": 1,
                     "description": "Minimum positive singlet cells required to call an HTO within a measurement set.",
-                    "help_text": "Calculated after guide-assignment QC and optional clone removal, so HTO support reflects only cells eligible for inference. Cells assigned to an HTO below this support are removed."
+                    "help_text": "Calculated after guide-assignment QC and before optional clone removal. Cells assigned to an HTO below this support are removed."
                 },
                 "HTO_keep_singlets_only": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Retain only positive HTO singlets after post-clone HTO support filtering.",
+                    "description": "Retain only positive HTO singlets after HTO support filtering and before optional clone removal.",
                     "help_text": "When enabled, HTO-negative and HTO-multiplet cells are removed after under-supported HTO calls are excluded."
                 },
                 "ENABLE_SCRUBLET": {
@@ -512,13 +512,14 @@
                 },
                 "GUIDE_ASSIGNMENT_capture_method": {
                     "type": "string",
-                    "default": "crop-seq",
+                    "default": "CROP-seq",
                     "enum": [
+                        "CROP-seq",
                         "crop-seq",
                         "direct-capture"
                     ],
                     "description": "Guide capture method recorded in MuData and passed to CLEANSER when GUIDE_ASSIGNMENT_method is cleanser.",
-                    "help_text": "CLEANSER supports crop-seq and direct-capture models. The pipeline passes this value directly as a CLEANSER command-line flag: crop-seq becomes --crop-seq and direct-capture becomes --direct-capture. Use crop-seq for CROP-seq-style libraries where the guide RNA is captured through the transcript, and direct-capture for direct guide-capture assays."
+                    "help_text": "The root configuration records CROP-seq. For CLEANSER, explicitly select lowercase crop-seq or direct-capture. The pipeline passes this value directly as a CLEANSER command-line flag: crop-seq becomes --crop-seq and direct-capture becomes --direct-capture. Use crop-seq for CROP-seq-style libraries where the guide RNA is captured through the transcript, and direct-capture for direct guide-capture assays."
                 },
                 "GUIDE_ASSIGNMENT_cleanser_probability_threshold": {
                     "type": "number",
@@ -528,15 +529,19 @@
                     "description": "Probability threshold passed to Cleanser guide assignment."
                 },
                 "GUIDE_ASSIGNMENT_SCEPTRE_probability_threshold": {
-                    "type": "number",
-                    "default": 0.8,
+                    "type": ["number", "string"],
+                    "pattern": "^default$",
+                    "default": "default",
+                    "help_text": "The literal default leaves this argument to the installed R SCEPTRE package.",
                     "minimum": 0,
                     "maximum": 1,
                     "description": "Posterior probability threshold for SCEPTRE mixture-based guide assignment."
                 },
                 "GUIDE_ASSIGNMENT_SCEPTRE_n_em_rep": {
-                    "type": "integer",
-                    "default": 5,
+                    "type": ["integer", "string"],
+                    "pattern": "^default$",
+                    "default": "default",
+                    "help_text": "The literal default leaves this argument to the installed R SCEPTRE package.",
                     "minimum": 1,
                     "description": "Number of EM initializations passed to SCEPTRE guide assignment."
                 },
@@ -636,7 +641,7 @@
                         "null"
                     ],
                     "format": "file-path",
-                    "default": null,
+                    "default": "",
                     "description": "Input MuData file for -entry INFERENCE_FROM_MUDATA runs."
                 },
                 "ANALYSIS_mode": {
@@ -682,9 +687,9 @@
                         "null"
                     ],
                     "format": "file-path",
-                    "default": null,
+                    "default": "path/to/file.csv",
                     "description": "CSV file containing predefined guide-target pairs.",
-                    "help_text": "Required when INFERENCE_target_guide_pairing_strategy is predefined_pairs."
+                    "help_text": "Replace the placeholder path with a real CSV when INFERENCE_target_guide_pairing_strategy is predefined_pairs."
                 },
                 "INFERENCE_max_target_distance_bp": {
                     "type": "integer",
@@ -749,7 +754,7 @@
                 },
                 "INFERENCE_PERTURBO_GUIDE_GPU": {
                     "type": "string",
-                    "default": "1",
+                    "default": "0",
                     "description": "CUDA device ID used by the local/cis guide fit when parallel fits are enabled."
                 },
                 "INFERENCE_PERTURBO_JAX_CACHE_DIR": {
@@ -968,7 +973,7 @@
             "properties": {
                 "ENABLE_BENCHMARK": {
                     "type": "boolean",
-                    "default": true,
+                    "default": false,
                     "description": "Run the transcription factor benchmark workflow after inference."
                 },
                 "ENCODE_BED_DIR": {
