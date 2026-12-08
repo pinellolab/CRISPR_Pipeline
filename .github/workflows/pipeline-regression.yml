@@ -72,8 +72,23 @@ jobs:
       - name: Run the CPU suite and reject unexpected skips
         env:
           NXF_OFFLINE: 'true'
+          # Match the stored numerical reference on both AVX2 and AVX-512 runners.
+          # Native OpenBLAS dispatch can change the pySCEPTRE dispersion fit.
+          OPENBLAS_CORETYPE: Sandybridge
         working-directory: pipeline
         run: |
           export PYTHONPATH="$PWD/bin"
+          python - <<'PY'
+          import os
+          import numpy
+          import scipy.linalg
+          from threadpoolctl import threadpool_info
+
+          backends = [(b["version"], b["architecture"]) for b in threadpool_info()
+                      if b["internal_api"] == "openblas"]
+          print("OpenBLAS reference kernels", backends, flush=True)
+          if not backends or any(cpu != os.environ["OPENBLAS_CORETYPE"] for _, cpu in backends):
+              raise SystemExit("Numerical reference kernels are unavailable")
+          PY
           python -m pytest -q -rs --tb=short --disable-warnings tests --ignore=tests/test_igvf_packaging.py --junitxml="$RUNNER_TEMP/suite.xml"
           python scripts/check_regression_results.py "$RUNNER_TEMP/packaging.xml" "$RUNNER_TEMP/suite.xml"

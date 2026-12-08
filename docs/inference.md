@@ -146,6 +146,15 @@ pySCEPTRE uses each identifier to seed resampling. Renaming a target can change
 its p-value even when counts and effect sizes agree. Comparisons with the R
 implementation should use the same inputs and tested pairs.
 
+**CPU reproducibility.** On the synthetic regression fixture, pySCEPTRE
+0.6.0 selected different dispersion estimates across CPU math libraries
+even with identical inputs and seeds. Some p-values and adjusted values
+changed. Record the CPU, NumPy, SciPy and BLAS versions and the active
+BLAS kernel when comparing runs. The Linux x86-64 CPU test job uses
+`OPENBLAS_CORETYPE=Sandybridge` to compare against the stored reference
+with its original tolerances. This setting applies only to CI. It does
+not establish agreement across hardware or with R SCEPTRE.
+
 Python assignment reads `GUIDE_ASSIGNMENT_PYSCEPTRE_covariates` from `obs`
 and writes the `guide_assignment` layer. Python inference reads
 `mudata_inference_input.h5mu` and `inference_mode.json`. It uses
