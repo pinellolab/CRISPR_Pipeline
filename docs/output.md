@@ -24,7 +24,8 @@ container. This does not change the inference or its Parquet working outputs.
 At successful completion, `results/pipeline_results/` contains exactly the upload
 artifacts: `execution_dashboard.html` (the self-contained plugin HTML, including
 embedded figures), `inference_mudata.h5mu`, four local/global per-element/per-guide
-`*_output.tsv` tables, `nextflow.log`, `samplesheet.csv`,
+`*_output.tsv` tables, `nextflow.log`, the original samplesheet
+(`samplesheet.csv` or `samplesheet.tsv`, preserving its format),
 `full_run_config.json` (resolved parameters, Nextflow version, pipeline Git
 commit/branch, command and source manifest), and `pipeline_qc_metrics.json`.
 It also embeds the launch configuration sources when their current SHA-256 still
@@ -47,11 +48,11 @@ their usual outputs without an IGVF package.
 For a previously completed run, generate the four TSVs with the pinned base
 container, then use `-entry PACKAGE_EXISTING_IGVF_RESULTS --outdir <completed-outdir>`
 to create only the package; no mapping or inference runs. On Nextflow 26.04.6,
-set `NXF_SYNTAX_PARSER=v1` for the named entry, load the local plugin, and use
-`run_support/nextflow_with_storage.sh` so the normal container-storage policy
-still applies. The smoke-test config `tests/igvf_packaging_smoke.config` disables
-the live observer only for packaging an already-final dashboard; normal runs
-keep it enabled.
+set `NXF_SYNTAX_PARSER=v1` and [install the bundled plugin](plugin-installation.md).
+Pass `-c tests/igvf_packaging_smoke.config` when repackaging to keep the live
+observer from overwriting the completed dashboard. A run that stopped at
+packaging because the original input was a TSV can use this entry once the
+required files are present, including `pipeline_info/original_samplesheet.tsv`.
 
 The final inference artifacts are written once, under `pipeline_outputs/`. The dashboard directory contains visualization files and supporting assets; it does not include duplicate copies of the final MuData or local/global result tables. See the [real result gallery](output-gallery.md) for annotated plots and a completed dashboard package.
 

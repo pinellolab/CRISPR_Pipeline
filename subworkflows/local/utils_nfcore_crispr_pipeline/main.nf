@@ -241,7 +241,7 @@ def packageIgvfResults(outdir) {
     if (!sheet) throw new IllegalStateException('IGVF package is missing the original samplesheet')
     ['inference_mudata.h5mu', 'pipeline_qc_metrics.json', 'nextflow.log', sheet].each { String name ->
         def source = name == 'inference_mudata.h5mu' ? root.resolve('pipeline_outputs').resolve(name) :
-            name == 'nextflow.log' || name == 'original_samplesheet.csv' ? root.resolve('pipeline_info').resolve(name) : root.resolve(name)
+            (name == 'nextflow.log' || name == sheet) ? root.resolve('pipeline_info').resolve(name) : root.resolve(name)
         if (!Files.isRegularFile(source)) throw new IllegalStateException("IGVF package missing ${source}")
         def target = upload.resolve(name == sheet ? name.replace('original_', '') : name)
         if (Files.exists(target)) Files.delete(target)
