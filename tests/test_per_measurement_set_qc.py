@@ -792,6 +792,48 @@ def test_post_concat_qc_violins_stays_legible_at_26_measurement_sets(
         assert text_boxes_overlap(list(ax.texts)) is False
 
 
+def test_post_concat_qc_violins_use_single_color_beyond_40_measurement_sets(
+    tmp_path, monkeypatch
+):
+    """categorical_palette stops at 40 distinct colors; a pooled run with 104
+    measurement sets must still draw the violins, all in SINGLE_COLOR, since
+    the x-axis labels already identify each set."""
+    from plot_style import SINGLE_COLOR
+
+    captured = _capture_figs_before_close(monkeypatch)
+    rng = np.random.default_rng(0)
+    sets = [f"SET_{i:03d}" for i in range(104)]
+    obs = pd.concat(
+        [
+            pd.DataFrame(
+                {
+                    "batch": name,
+                    "total_counts": rng.lognormal(7.5, 0.6, 50),
+                    "n_genes_by_counts": rng.lognormal(6.5, 0.4, 50),
+                    "pct_counts_mt": rng.gamma(2, 3, 50),
+                }
+            )
+            for name in sets
+        ],
+        ignore_index=True,
+    )
+
+    CONCAT_MODULE.plot_qc_violins_by_measurement_set(
+        obs, 15.0, tmp_path, save_plots=False
+    )
+
+    assert len(captured) == 1
+    bodies = [
+        artist
+        for ax in captured[0].axes
+        for artist in ax.collections
+        if type(artist).__name__ in ("PolyCollection", "FillBetweenPolyCollection")
+    ]
+    assert bodies, "no violin bodies drawn"
+    face_colors = {to_hex(body.get_facecolor()[0], keep_alpha=False) for body in bodies}
+    assert face_colors == {to_hex(SINGLE_COLOR)}
+
+
 def test_mad_upper_only_cli_string_false_is_coerced_to_boolean():
     """`--QC_MAD_upper_only false` reaches Nextflow as the text 'false', which
     Groovy reads as true; the subworkflow must decide on the text, the way
