@@ -3,7 +3,27 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.2.0-rc.1
+
+This candidate packages the current UniPerturb workflow for external testing.
+It includes the IGVF teal logo, a pinned Nextflow installation guide and
+version-matched configuration examples.
+
+- **Upgrading from v1.1.0** — The default `QC_barcode_filter` changed from
+  `knee2` to `knee`. This can change which cells pass filtering. Record any
+  overrides and use the original tag and configuration to reproduce older runs.
+- **Installation** — Use Java 21 and Nextflow 26.04.6 with the legacy parser.
+  Install the bundled dashboard plugin 0.1.2 before loading the configuration.
+  Follow the [installation checks](docs/usage.md#install-and-check-the-launcher).
+- **Scope** — R SCEPTRE and PerTurbo remain the full-run defaults. Launcher
+  checks do not establish end-to-end container compatibility. Full container
+  validation and confirmation of access to all public study inputs are pending.
+  The source archive excludes raw study reads.
+
 ## v2.0.0 - unreleased
+
+These cumulative development notes include changes already present in
+`v1.1.0`. See the candidate entry above for the upgrade from that tag.
 
 ### Quality control and dashboards
 

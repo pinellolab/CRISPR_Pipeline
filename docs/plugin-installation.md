@@ -4,7 +4,7 @@ The integrated dashboard uses the `nf-crispr-dashboard@0.1.2` Nextflow plugin.
 For now, the versioned plugin archive is **bundled in this repository**, but
 Nextflow does not load it directly from the source tree. Install it once into
 an absolute, writable `NXF_PLUGINS_DIR` visible to the Nextflow launcher.
-The root config on `main` and `v1.1.0` already includes `conf/dashboard_plugin.config`.
+The root config in this checkout already includes `conf/dashboard_plugin.config`.
 Install the plugin before loading that config. A custom configuration that
 omits the observer can run analysis without it when IGVF packaging is disabled.
 
@@ -110,7 +110,7 @@ runs Python in the compatible image and binds the required paths. See the
 
 ## Clean-install verification
 
-On a clean checkout of [`017d6de`](https://github.com/pinellolab/CRISPR_Pipeline/commit/017d6deef9ab2dee0bb7aab9bfccad00912a10c1)
+On a clean checkout of [`aa20b74`](https://github.com/pinellolab/CRISPR_Pipeline/commit/aa20b7481eab9894ca45b9393c73b2a80136860f)
 with Java 21 and Nextflow 26.04.6, the bundled 0.1.2 plugin installed
 successfully in an empty cache. Running the installer again recognized the
 same archive. The `local`, `slurm` and `google` profiles all passed

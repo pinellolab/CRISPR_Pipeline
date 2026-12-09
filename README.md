@@ -2,6 +2,12 @@
 
 <a name="crispr-pipeline"></a>
 
+<p align="center">
+  <a href="https://pinellolab.github.io/CRISPR_Pipeline/">
+    <img src="images/uniperturb.svg" width="260" alt="UniPerturb unicorn with a DNA double-helix horn and a mane of guide RNA hairpins">
+  </a>
+</p>
+
 UniPerturb is the official IGVF Perturb-seq pipeline.
 This Nextflow workflow turns raw single-cell CRISPR
 screen reads into quality-controlled count matrices and perturbation results.
@@ -13,8 +19,12 @@ optional hashtag oligo (HTO) libraries.
 **[Documentation](https://pinellolab.github.io/CRISPR_Pipeline/)** ·
 **[Install and verify](https://pinellolab.github.io/CRISPR_Pipeline/usage/#install-and-check-the-launcher)**
 
-The website and downloadable examples follow `main`. Record the commit with
-`git rev-parse HEAD` when sharing results. The [v1.1.0 tag](https://github.com/pinellolab/CRISPR_Pipeline/tree/v1.1.0)
+**Release candidate v1.2.0-rc.1** · [Installation instructions for this version](docs/usage.md#install-and-check-the-launcher)
+
+The website and downloadable examples follow `main`. Use the examples in your
+checkout or source archive to match your version. Record the Git commit with
+`git rev-parse HEAD` or keep the archive checksum when sharing results.
+The [v1.1.0 tag](https://github.com/pinellolab/CRISPR_Pipeline/tree/v1.1.0)
 predates the current example bundles and Nextflow startup fixes.
 
 By default, R SCEPTRE assigns guides and the pipeline stops at a checkpoint.

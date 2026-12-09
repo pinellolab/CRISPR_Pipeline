@@ -4,8 +4,11 @@ These commands show the supported entry points. Replace illustrative paths and s
 
 ## Slurm configuration
 
-These instructions use `main`. Record the commit printed below and check out
-that commit for repeat runs. If reproducing a `v1.1.0` run, use the original
+First [install the launcher](usage.md#install-and-check-the-launcher).
+The Git commands below track `main`. Skip them if already in a pinned checkout
+or an extracted archive. Use the overlays from `conf/simplified_pipeline/`
+in that same copy. Record the source commit or archive checksum for repeat runs.
+If reproducing a `v1.1.0` run, use the original
 tag and its matching configuration. See [version differences](configuration.md#how-knee-filtering-works)
 and [monitoring settings](telemetry.md) before launch. The
 [all-options Slurm template](https://pinellolab.github.io/CRISPR_Pipeline/downloadable-examples/nextflow_slurm_all_options.config)

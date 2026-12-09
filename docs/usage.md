@@ -11,15 +11,50 @@ By default, UniPerturb stops at a checkpoint after mapping, quality control and 
 
 ## Install and check the launcher
 
-Use a shell with Git, Bash, Java (tested with Java 21), Nextflow, `unzip`
-and either `sha256sum` or `shasum`. The checks below work without sequencing
-data. Choose a persistent, writable plugin directory on the launch
-host. On a cluster, use the shared paths in the [Slurm recipe](run-recipes.md#slurm-configuration).
+Use Bash, Java 21, `unzip` and either `sha256sum` or `shasum`. You need
+Git for a clone and `curl` for the optional Nextflow download. These checks
+do not require study data or a container runtime. The default execution
+configuration enables Singularity and the dashboard renderer uses Apptainer.
+Check [runtime options](plugin-installation.md) before running the pipeline.
+
+### Choose the source
+
+**Release candidate v1.2.0-rc.1** — Extract the source ZIP and enter the
+directory containing `main.nf` and `nextflow.config`. Keep the archive checksum.
+If the tag is listed on the [releases page](https://github.com/pinellolab/CRISPR_Pipeline/releases),
+you can also use `--branch v1.2.0-rc.1` in the clone command below.
+
+**Development checkout** — To follow the latest changes, clone `main`.
+Save the printed commit. For repeat runs, use `git checkout --detach <commit>`
+in a clean clone before installing the plugin.
 
 ```bash
 git clone --branch main https://github.com/pinellolab/CRISPR_Pipeline.git
 cd CRISPR_Pipeline
 git rev-parse HEAD
+```
+
+### Install Nextflow if needed
+
+If Nextflow is already on your `PATH`, skip this download. Otherwise install
+the pinned launcher in a dedicated directory. The first launch also downloads
+the Nextflow runtime and requires network access.
+
+```bash
+mkdir -p "$HOME/.local/nextflow-26.04.6"
+curl -fsSL https://www.nextflow.io/releases/v26.04.6/nextflow -o "$HOME/.local/nextflow-26.04.6/nextflow" &&
+  chmod +x "$HOME/.local/nextflow-26.04.6/nextflow"
+```
+
+### Check the installation
+
+From the pipeline root, run the following commands. Repeat the exports in
+each new shell or job script. Omit the first line if using a site installation.
+Choose a persistent, writable plugin directory on the launch host. On a
+cluster use the shared paths in the [Slurm recipe](run-recipes.md#slurm-configuration).
+
+```bash
+export PATH="$HOME/.local/nextflow-26.04.6:$PATH"
 export NXF_VER=26.04.6
 export NXF_SYNTAX_PARSER=v1
 export NXF_PLUGINS_DIR="$HOME/.nextflow/plugins"
@@ -28,13 +63,10 @@ nextflow -version
 nextflow config . -profile local -flat > /dev/null
 ```
 
-Save the commit printed by Git. The manifest still reports `1.1.0` for
-post-tag changes on `main`, so that version number alone is ambiguous. To reproduce a run, use `git checkout --detach <commit>`
-in a clean clone before installing its [bundled plugin](plugin-installation.md).
-The installer should report a successful or existing installation, Nextflow
-should print 26.04.6 and the config check should exit successfully. This checks
-the launcher and configuration only. Container access and input files still
-need to be checked on your execution host.
+The [bundled plugin](plugin-installation.md) installer reports an installation
+or recognizes the same archive on repeat runs. Expect Nextflow 26.04.6 and
+a zero exit status from the final command. This checks the launcher and
+configuration only. Verify container access and inputs on your execution host.
 
 **Before your first run**, review [monitoring settings](telemetry.md).
 For a local dashboard without W&B upload, set `params.DASHBOARD_PLUGIN.upload = false`

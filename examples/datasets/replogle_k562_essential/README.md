@@ -1,6 +1,6 @@
 # Replogle K562 day-6 essential-gene Perturb-seq
 
-This example follows `main`. Its configuration declares **v1.1.0**, but the
+This example ships with **v1.2.0-rc.1**. The older
 Git tag `v1.1.0` predates the example. Keep the full commit used to package
 the example separate from the original study revision. See the
 [reproducibility guide](https://pinellolab.github.io/CRISPR_Pipeline/reproducibility/).

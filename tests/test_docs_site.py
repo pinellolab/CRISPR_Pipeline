@@ -102,6 +102,10 @@ def test_rendered_site_links(tmp_path, monkeypatch):
                       ("filtering_workflow", "filtering_workflow"), ("usage", "usage")):
         assert f"{dest}/" in pages[site / f"{old}.html"].links
     assert "js/diagrams.js" in pages[site / "index.html"].links
+    logo = "images/uniperturb.svg"
+    assert logo in pages[site / "index.html"].links
+    assert (site / logo).read_bytes() == (ROOT / logo).read_bytes()
+    assert f'src="{logo}"' in (ROOT / "README.md").read_text()
 
     # Also exercise absolute links from the README and other GitHub-only sources.
     links = [(source.relative_to(ROOT), link) for source, link in markdown_links()
