@@ -2,6 +2,10 @@
 
 <span id="crispr-pipeline"></span>
 
+<p align="center">
+  <img src="../../images/uniperturb.svg" width="200" alt="UniPerturb unicorn in IGVF teal">
+</p>
+
 UniPerturb is the official IGVF Perturb-seq pipeline.
 It turns RNA, guide and optional hashtag reads from
 single-cell perturbation screens into quality-controlled count matrices and

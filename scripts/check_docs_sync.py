@@ -99,7 +99,8 @@ def main():
     manifest = (ROOT / "conf/provenance.config").read_text()
     release = capture(r"^\s*version = '([^']+)'", manifest, "pipeline manifest version")
     for relative in ("nextflow.config", "nextflow_cc.config", "nextflow_tapseq.config",
-                     "conf/simplified_pipeline/nextflow_yang.dev.config", "docs/examples.md"):
+                     "conf/simplified_pipeline/nextflow_yang.dev.config", "docs/examples.md",
+                     "README.md", "docs/usage.md", "CHANGELOG.md"):
         require(f"v{release}" in (ROOT / relative).read_text(), f"{relative} has a stale release version")
     for dataset in DATASET_EXAMPLES:
         folder = ROOT / "examples/datasets" / dataset

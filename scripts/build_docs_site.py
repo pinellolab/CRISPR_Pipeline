@@ -258,6 +258,10 @@ def main():
         page = render_configuration() if name == "configuration.md" else (DOCS / name).read_text()
         (DEST / name).write_text(site_markdown(page))
     home = (DOCS / "website" / "index.md").read_text()
+    logo = ROOT / "images" / "uniperturb.svg"
+    (DEST / "images").mkdir(exist_ok=True)
+    shutil.copyfile(logo, DEST / "images" / logo.name)
+    home = home.replace('src="../../images/uniperturb.svg"', 'src="images/uniperturb.svg"')
     (DEST / "index.md").write_text(home.replace("](../", "]("))
     write_redirects()
     (DEST / "js").mkdir(exist_ok=True)

@@ -2,7 +2,8 @@
 
 The website builds these downloads from `main`. For a new installation,
 [check the launcher](usage.md#install-and-check-the-launcher) and use the
-examples from the same checkout. The older `v1.1.0` tag lacks the
+examples from the same checkout. For `v1.2.0-rc.1`, use the copies in
+`examples/datasets/` from that release candidate. The older `v1.1.0` tag lacks the
 `examples/` directory and its preparation script. Each website ZIP includes
 its own copy of the script. Reads and barcode allowlists are separate downloads.
 
