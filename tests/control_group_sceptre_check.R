@@ -129,6 +129,12 @@ if (requireNamespace("Matrix", quietly = TRUE)) {
               count_non_targeting_only_cells(calls, c("nt", "target"), "missing"), "missing")
   check_error("reject mismatched guide axes",
               count_non_targeting_only_cells(calls, "nt", "nt"), "unique guide IDs")
+  # Keep the dense-input case from PR #104 with the stricter ID checks from #108.
+  dense <- as.matrix(calls)
+  check("dense and sparse counts agree",
+        identical(count_non_targeting_only_cells(dense, c("nt", "target"), "nt"), 1L))
+  check_error("dense input rejects unknown IDs",
+              count_non_targeting_only_cells(dense, c("nt", "target"), "missing"), "missing")
   # Low-MOI example with multiple NT guides and no row names on the matrix.
   low <- Matrix::Matrix(rbind(c(1, 0, 0), c(0, 1, 0), c(0, 0, 1)), sparse = TRUE)
   n_nt <- count_non_targeting_only_cells(low, c("nt1", "nt2", "target"), c("nt2", "nt1"))

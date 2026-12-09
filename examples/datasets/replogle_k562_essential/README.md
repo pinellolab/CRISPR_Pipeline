@@ -1,7 +1,9 @@
 # Replogle K562 day-6 essential-gene Perturb-seq
 
-These files are distributed with `main` and in the website ZIP. They were
-prepared for CRISPR Pipeline **v1.1.0**. Check the defaults for your checkout.
+This example follows `main`. Its configuration declares **v1.1.0**, but the
+Git tag `v1.1.0` predates the example. Keep the full commit used to package
+the example separate from the original study revision. See the
+[reproducibility guide](https://pinellolab.github.io/CRISPR_Pipeline/reproducibility/).
 
 The samplesheet comes from the October 2026
 pre-inference run that supplied the subsequent full inference.

@@ -16,7 +16,7 @@ def esc(value: str) -> str:
     return value.replace("|", "\\|").replace("\n", " ")
 
 
-def main() -> None:
+def main(output: Path = OUTPUT) -> None:
     with CATALOG.open(newline="") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
     sections: dict[str, list[dict[str, str]]] = {}
@@ -26,15 +26,25 @@ def main() -> None:
     lines = [
         "# MuData field reference",
         "",
-        "The final `pipeline_outputs/inference_mudata.h5mu` is a MuData object whose rows are retained cell barcodes and whose principal modalities are `gene` and `guide`. A third `hashing` modality is present when data hashing is enabled. RNA and guide `.X` matrices contain raw UMI counts; the binary guide calls used for inference are stored separately in `guide.layers['guide_assignment']`.",
+        "A MuData file stores one row per retained cell. The `gene` and `guide` modalities hold raw counts in `.X`. Binary calls are stored separately in `guide.layers['guide_assignment']`. Runs with hashing also contain a `hashing` modality.",
         "",
-        "Download the [complete field dictionary](mudata_schema_catalog.tsv) as a tab-separated file. The `sheet` column identifies each section. This page is generated from the same file with `python3 bin/render_mudata_schema_docs.py`.",
+        "## Find the file",
+        "",
+        "| Run | Published files relative to the output directory |",
+        "|---|---|",
+        "| Checkpoint (default) | `preinference_checkpoint/<run-name>/preinference_mudata.h5mu` and `preinference_manifest.json` in the same directory. This stage precedes inference. |",
+        "| Default inference | `pipeline_outputs/inference_mudata.h5mu` contains the annotated local and global tables in `MuData.uns`. If the output directory is already named `pipeline_outputs`, look directly inside it. |",
+        "| Other inference methods | See [output files by method](output.md#other-inference-methods). An H5MU passed to downstream tasks can remain in the Nextflow work directory. |",
+        "",
+        "Download the [field dictionary](mudata_schema_catalog.tsv) as a tab-separated file. The `sheet` column identifies each section. This page is generated from the same file with `python3 bin/render_mudata_schema_docs.py`.",
         "",
         "## Scope and stability",
         "",
-        "Fields marked **Always** are part of the current pipeline contract. Optional fields depend on hashing, Scrublet, guide-assignment method, inference method, or available metadata. The pipeline deliberately preserves additional `guide.var` columns from the input guide metadata; therefore dataset-specific columns may appear beyond the currently observed extensions documented below. Current output keys use `local_analysis_*` and `global_analysis_*`; `cis_*` and `trans_*` are legacy aliases retained for interpretation of older files.",
+        "**Always** refers to the standard samplesheet workflow after the producing stage. Imported files and synthetic inputs that bypass preprocessing can omit those fields. Additional `guide.var` columns can come from input metadata. The default merger removes older `cis_*` and `trans_*` aliases and the generic `per_*_results` keys. Its annotated tables use `local_analysis_*` and `global_analysis_*` keys.",
         "",
-        "The catalog began with an audit of `dev` commit `33d068dad7f8163c313bd6fa62aa45c6b35bffa2` and completed SCEPTRE, CLEANSER, enhancer-screen, Gasperini, and Replogle outputs. It is maintained against the current source; optional fields are not guaranteed in every assay. For a particular run, inspect its H5MU and recorded pipeline commit.",
+        "During configured inference, the pipeline replaces the top-level `MuData.obs` with the selected design. Look in each modality’s `.obs` for earlier QC annotations. Check `MuData.uns['inference_continuous_covariates']` and `MuData.uns['inference_batch_covariate']` for retained terms. A constant batch can be dropped even when requested.",
+        "",
+        "The catalog began with an audit of `dev` commit `33d068dad7f8163c313bd6fa62aa45c6b35bffa2` and completed SCEPTRE, CLEANSER, enhancer-screen, Gasperini, and Replogle outputs. Optional fields vary by assay. For a particular run, inspect its H5MU and recorded pipeline commit.",
         "",
         "Samplesheet `cov_*` fields are measurement-set-level annotations. Checkpoint `external_*` fields are per-cell numeric annotations. The selected inference design is recorded in `MuData.uns`; review it before comparing runs.",
         "",
@@ -44,8 +54,8 @@ def main() -> None:
         for row in group:
             lines.append("| " + " | ".join(esc(row[key]) for key in ("path", "field", "type", "availability", "description", "producer_or_source")) + " |")
         lines.append("")
-    OUTPUT.write_text("\n".join(lines))
-    print(f"Wrote {OUTPUT} with {len(rows)} catalog rows")
+    output.write_text("\n".join(lines))
+    print(f"Wrote {output} with {len(rows)} catalog rows")
 
 
 if __name__ == "__main__":

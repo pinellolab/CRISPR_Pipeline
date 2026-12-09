@@ -17,17 +17,18 @@ The exact run configuration matters when interpreting a plot.
 |---|---|---|
 | What is running or failed? | `pipeline_dashboard/execution_dashboard.html` | Live/final process categories, task state, QC cards, figures, and failures. |
 | Which cells and filters were used? | Dashboard **Preprocessing** and `pipeline_dashboard/figures/` | Per-measurement-set knee, sequential filter counts, and before/after plots. |
-| Do guide and RNA barcodes agree? | Dashboard **Mapping / Guide assignment** and `additional_qc/guide_mapping_qc/` | Guide recovery, orientation, and RNA–guide overlap by measurement set. |
+| Do guide and RNA barcodes agree? | Dashboard **Mapping / Guide assignment** and `pipeline_dashboard/additional_qc/guide_mapping_qc/` | Guide recovery, orientation, and RNA–guide overlap by measurement set. |
 | What was tested? | Dashboard **Inference** and `pipeline_outputs/*analysis*.<ext>` | Local/cis and global/PerTurbo pair tables; absent is not the same as non-significant. |
 | Are controls calibrated? | Dashboard **Inference / Evaluation** and `pipeline_outputs/calibration/` | Matched non-targeting checks when calibration is enabled and controls exist. |
-| Which source/config produced it? | `pipeline_info/` | Resolved config, source commit, command, samplesheet, and execution reports. |
+| Which source/config produced it? | `pipeline_info/` | Resolved parameters, source commit, command and samplesheet. Native execution reports depend on launch settings. |
 
 `<ext>` follows the selected output format; the default global PerTurbo format
 is Parquet. See the [output-file reference](output.md) for the full inventory
 and the [MuData reference](mudata_schema.md) for matrix fields. The dashboard
 HTML is a *view* of these artifacts; use the result tables and provenance for
-reanalysis. A downloaded `pipeline_dashboard.tar.gz` can be unpacked and its
-`execution_dashboard.html` opened locally without W&B.
+reanalysis. For a locally generated `pipeline_dashboard.tar.gz`, extract the
+archive and open `pipeline_dashboard/dashboard.html`. The standalone observer
+file `pipeline_dashboard/execution_dashboard.html` can include later updates.
 
 ## Example: cell calling in Gary Hon
 

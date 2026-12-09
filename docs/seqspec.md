@@ -1,6 +1,6 @@
 # SeqSpec for RNA, guides, and HTO
 
-SeqSpec describes where a library stores the cell barcode, UMI, transcript/guide/HTO feature, and any fixed sequence. Supply the correct YAML path in each samplesheet row; the pipeline validates guide and optional HTO SeqSpecs before mapping. **Do not copy the example YAML unchanged for a different chemistry.**
+SeqSpec describes where a library stores the cell barcode, UMI, transcript/guide/HTO feature, and any fixed sequence. Use one YAML per modality across the run. The workflow parses that YAML for mapping. The separate read check compares the first guide set and, if enabled, the first HTO set with the corresponding metadata. It does not validate every set or the YAML itself. **Do not copy the example YAML unchanged for a different chemistry.**
 
 | Modality | Example | What to inspect |
 |---|---|---|

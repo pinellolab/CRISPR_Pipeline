@@ -1,0 +1,80 @@
+name: Pipeline regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-regression-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: Pipeline regression tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      NXF_VER: '26.04.6'
+      NXF_SYNTAX_PARSER: v1
+      NXF_ANSI_LOG: 'false'
+      WANDB_MODE: offline
+      WANDB_DISABLED: 'true'
+      MPLBACKEND: Agg
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      POLARS_MAX_THREADS: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The IGV comparison fixtures read a historical revision.
+          path: pipeline
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/tests/requirements-ci.txt
+      - uses: nf-core/setup-nextflow@6c2e22b4d901f0c42ca66c5069f8026df026d165 # v2
+        with:
+          version: '26.04.6'
+          java-version: '21'
+      - name: Prepare CPU test environment
+        working-directory: pipeline
+        run: |
+          if ! Rscript -e 'stopifnot(requireNamespace("Matrix", quietly=TRUE))'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends r-base-core r-cran-matrix
+          fi
+          Rscript -e 'stopifnot(requireNamespace("Matrix", quietly=TRUE))'
+          Rscript --vanilla -e 'for (f in c("bin/assign_grnas_sceptre.R", "bin/inference_sceptre.R")) invisible(parse(file=f))'
+          python -m pip install -r tests/requirements-ci.txt
+          python -m pip check
+          python -c 'import anndata, mudata, pyarrow, polars, gtfparse, scanpy, Bio, igraph'
+          nextflow -version
+          export NXF_PLUGINS_DIR="$RUNNER_TEMP/nextflow-plugins"
+          echo "NXF_PLUGINS_DIR=$NXF_PLUGINS_DIR" >> "$GITHUB_ENV"
+          bash run_support/install_dashboard_plugin.sh
+      - name: Exercise Nextflow packaging in a clean checkout
+        env:
+          NXF_OFFLINE: 'true'
+        working-directory: pipeline
+        run: |
+          git status --short
+          test -z "$(git status --porcelain)"
+          python -m pytest -q -rs tests/test_igvf_packaging.py --junitxml="$RUNNER_TEMP/packaging.xml"
+      - name: Run the CPU suite and reject unexpected skips
+        env:
+          NXF_OFFLINE: 'true'
+        working-directory: pipeline
+        run: |
+          export PYTHONPATH="$PWD/bin"
+          python -m pytest -q -rs --tb=short --disable-warnings tests --ignore=tests/test_igvf_packaging.py --junitxml="$RUNNER_TEMP/suite.xml"
+          python scripts/check_regression_results.py "$RUNNER_TEMP/packaging.xml" "$RUNNER_TEMP/suite.xml"

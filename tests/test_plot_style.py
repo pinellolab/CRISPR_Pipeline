@@ -359,7 +359,7 @@ def test_box_jitter_all_empty_returns_empty_frame():
     assert list(plotted.columns) == ["day", "value"]
 
 
-# draw_violin (public, so pysceptre_plots.py can share it)
+# draw_violin
 
 
 def test_draw_violin_both_sides_is_symmetric_and_returns_median():

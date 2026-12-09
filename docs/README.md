@@ -1,6 +1,6 @@
 # Documentation sources
 
-Read the [CRISPR Pipeline website](https://pinellolab.github.io/CRISPR_Pipeline/)
+Read the [UniPerturb website](https://pinellolab.github.io/CRISPR_Pipeline/)
 for usage, current dataset examples, analysis, outputs, and parameters.
 GitHub Actions builds and deploys the site from `main`.
 

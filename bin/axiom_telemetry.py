@@ -272,7 +272,7 @@ def dashboard_document(dataset: str, run_id: str, run_name: str) -> dict[str, An
         x += width
         row_h = max(row_h, height)
     return {
-        "name": f"CRISPR Pipeline — {run_name}",
+        "name": f"UniPerturb — {run_name}",
         "description": f"Live process, resource, tool, and QC status for execution {run_id}.",
         "owner": "X-AXIOM-EVERYONE", "datasets": [dataset], "refreshTime": 60,
         "schemaVersion": 2, "timeWindowStart": "qr-now-24h", "timeWindowEnd": "qr-now",

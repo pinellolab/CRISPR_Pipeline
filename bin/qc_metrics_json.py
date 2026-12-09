@@ -129,7 +129,7 @@ METRIC_CATALOG = {
         "row_level": "one row per filter step and measurement set",
         "metrics": [
             {"name": "measurement_set", "description": "Measurement set on which HTO support was recalculated.", "unit": None},
-            {"name": "step_order", "description": "Sequential post-clone HTO filter step.", "unit": None},
+            {"name": "step_order", "description": "Sequential HTO filter step after assignment QC and before optional clone removal.", "unit": None},
             {"name": "filter_label", "description": "HTO support or singlet filter name.", "unit": None},
             {"name": "threshold", "description": "Configured HTO retention rule.", "unit": None},
             {"name": "cells_before", "description": "Cells entering this HTO filter step.", "unit": "cells"},
@@ -608,7 +608,7 @@ def build_pipeline_qc_metrics_payload(
         {
             "schema_version": "1.0",
             "description": (
-                "CRISPR Pipeline QC metric catalog and observed run-level QC values. "
+                "UniPerturb QC metric catalog and observed run-level QC values. "
                 "The catalog describes metrics used in pipeline additional_qc outputs and dashboard QC cards."
             ),
             "dashboard_default_mode": bool(use_default),

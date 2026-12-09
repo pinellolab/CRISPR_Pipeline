@@ -1,6 +1,6 @@
 {
-    "name": "nf-core/crispr",
-    "homePage": "https://github.com/nf-core/crispr",
+    "name": "pinellolab/CRISPR_Pipeline",
+    "homePage": "https://github.com/pinellolab/CRISPR_Pipeline",
     "repos": {
         "https://github.com/nf-core/modules.git": {
             "modules": {

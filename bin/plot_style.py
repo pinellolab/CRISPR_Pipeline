@@ -266,10 +266,7 @@ def draw_violin(
     """Fill a violin (or its left half) at pos and draw a black median line.
 
     side is "both" for a full violin or "left" for the half violin of a
-    raincloud plot (body only at x <= pos). Returns the median. Public (no
-    longer underscore-prefixed) so callers outside this module can draw the
-    half-violin side of a raincloud plot (e.g. bin/pysceptre_plots.py's
-    knockdown raincloud) without duplicating the density/median logic.
+    raincloud plot (body only at x <= pos). Returns the median.
     """
     grid, density = _density_profile(values)
     width = half_width * density

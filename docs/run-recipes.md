@@ -64,7 +64,11 @@ Use a pinned, compatible PerTurbo image from the current pipeline config. `INFER
 The `google` profile uses Google Batch. Set `google_project`, `google_region`
 and `google_bucket` for your deployment, and authenticate the Nextflow launcher
 with credentials for your project. The Batch workers need access to the input
-objects, container images and work bucket. Use the same [dataset config](examples.md)
+objects, container images and work bucket. The bundled dashboard observer runs
+on the launcher and expects local filesystem paths for its output and bind
+mounts. A cloud bucket URI alone cannot serve as a local renderer path.
+Validate dashboard generation and packaging separately on your deployment.
+Use the same [dataset config](examples.md)
 and run mode with `-profile google`. Use site-specific container and
 compute overrides for workloads such as GPU PerTurbo. [Nextflow Google Batch documentation](https://docs.seqera.io/nextflow/google)
 
@@ -77,6 +81,10 @@ same command with `-profile local` checks a workstation configuration.
 Only some resource selectors use `max_cpus` and `max_memory`. Other tasks
 have fixed requests, including 16 CPUs and 128 GB of memory. Check the
 resolved requests against the available host or Slurm partition.
+The default full run uses `INFERENCE_PERTURBO_DEVICE='gpu'`. The root
+Slurm selector requests four GPUs for `inference_perturbo`. The Yang overlay
+requests one. Review the effective GPU queue and resource request for your
+site. A successful `nextflow config` check does not establish GPU availability.
 Use a small measurement set and inspect the trace before setting limits for
 a full screen. Large RNA mapping, concatenation and global inference often
 have different bottlenecks. For run-specific task settings and work
@@ -120,6 +128,6 @@ Put assay-specific settings in a reviewed dataset config or params file rather t
 | Dual-guide | `DUAL_GUIDE=true`, guide pairs and non-targeting controls represented in metadata; inspect the post-collapse cell count. |
 | Base editing | `is_BaseEditing=true` and, for the streaming mapper, `BASEEDITING_method='flash'`; inspect guide length/tolerance/orientation against reads. |
 | Low MOI | `Multiplicity_of_infection='low'`; verify non-targeting controls exist for the default control-anchored contrast. |
-| Guide calling | `GUIDE_ASSIGNMENT_method='sceptre'`, `'cleanser'` or `'pysceptre'`; for CLEANSER choose the actual capture method (`crop-seq` or `direct-capture`); for pysceptre set the assignment covariates with `GUIDE_ASSIGNMENT_PYSCEPTRE_covariates` (see [inference](inference.md)). |
+| Guide calling | The default `GUIDE_ASSIGNMENT_method='sceptre'` uses R SCEPTRE. CLEANSER uses the configured capture method. The [inference method](inference.md) is configured separately. |
 
 All options and defaults are in the [configuration guide](configuration.md). Record scientific and computational choices in the run's resolved configuration.

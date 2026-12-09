@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply HTO support and singlet filters after guide/clone cell QC."""
+"""Apply HTO support and singlet filters after guide QC and before optional clone removal."""
 
 import argparse
 import json
@@ -166,7 +166,7 @@ def main():
 
     keep = frame["retained"].to_numpy(dtype=bool)
     metrics = {
-        "execution_order": "after_guide_assignment_and_clone_removal",
+        "execution_order": "after_guide_assignment_before_clone_removal",
         "min_positive_cells": args.min_positive_cells,
         "singlet_only": singlet_only,
         "batch_column": resolved_batch_column,
@@ -184,7 +184,7 @@ def main():
     filtered = mdata[keep].copy()
     filtered.uns["hto_post_clone_filter"] = metrics
     filtered.write_h5mu(args.output_mudata)
-    print(f"Post-clone HTO QC retained {int(keep.sum())}/{len(keep)} cells")
+    print(f"HTO QC retained {int(keep.sum())}/{len(keep)} cells")
 
 
 if __name__ == "__main__":

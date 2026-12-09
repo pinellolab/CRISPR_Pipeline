@@ -308,25 +308,6 @@ def test_absolute_output_name_does_not_force_every_image_into_postconcat():
     assert dashboard.image_family(root / "postconcat_embedding_qc/after_clone/embedding_qc/pca_qc_panel.png") == "postconcat_qc"
 
 
-def test_pysceptre_inference_plots_route_to_inference_family():
-    outdir = Path("/results/run1")
-    plots_dir = outdir / "inference" / "pysceptre_inference" / "plots"
-    assert dashboard.image_family(plots_dir / "pysceptre_calibration_qq.png") == "inference"
-    assert dashboard.image_family(plots_dir / "pysceptre_cells_per_target_hist.png") == "inference"
-    assert dashboard.image_family(plots_dir / "pysceptre_on_target_outcomes.png") == "inference"
-    # "volcano" alone currently matches the generic evaluation family first
-    # (see test_volcano_without_pysceptre_prefix_still_routes_to_evaluation
-    # below); the pysceptre-specific stem must be routed ahead of that rule.
-    assert dashboard.image_family(plots_dir / "pysceptre_on_target_volcano.png") == "inference"
-    assert dashboard.image_family(plots_dir / "pysceptre_knockdown_raincloud.png") == "inference"
-
-
-def test_pysceptre_guides_per_cell_routes_to_guide_assignment_family():
-    outdir = Path("/results/run1")
-    plots_dir = outdir / "guide_assignment" / "pysceptre_assignment" / "plots"
-    assert dashboard.image_family(plots_dir / "pysceptre_guides_per_cell.png") == "guide_assignment"
-
-
 def test_sequencing_saturation_mean_reads_vs_umis_routes_with_saturation_curve():
     # v1.1.0 moved "sequencing_saturation" plots from "evaluation" to their own
     # "mapping" rule (ahead of the generic evaluation rule); the
@@ -345,19 +326,19 @@ def test_post_concat_qc_violins_routes_to_postconcat_qc_family():
     assert dashboard.image_family(outdir / "measurement_set_qc" / "figures" / "post_concat_qc_violins.png") == "postconcat_qc"
 
 
-def test_volcano_without_pysceptre_prefix_still_routes_to_evaluation():
+def test_intended_target_volcano_routes_to_evaluation():
     assert dashboard.image_family(Path("pipeline_dashboard/additional_qc/intended_target_volcano.png")) == "evaluation"
 
 
-def test_pysceptre_calibration_qq_is_a_dashboard_priority(tmp_path):
+def test_ntc_calibration_qq_is_a_dashboard_priority(tmp_path):
     """A byte budget too small for both images keeps the priority file.
 
     "a_non_priority_plot.png" sorts alphabetically before
-    "pysceptre_calibration_qq.png"; without the pysceptre stem in the
+    "ntc_calibration_qq_guide.png"; without the NTC plot in the
     priorities set, collect_images would keep the alphabetically-first
     (non-priority) image and omit the calibration plot instead.
     """
-    priority_png = tmp_path / "pysceptre_calibration_qq.png"
+    priority_png = tmp_path / "ntc_calibration_qq_guide.png"
     other_png = tmp_path / "a_non_priority_plot.png"
     payload = b"\x89PNG" + b"0" * 200
     priority_png.write_bytes(payload)
@@ -366,7 +347,7 @@ def test_pysceptre_calibration_qq_is_a_dashboard_priority(tmp_path):
     selected = dashboard.collect_images(tmp_path, max_bytes=len(payload) + 1, omitted=[])
 
     selected_paths = {path.name for images in selected.values() for path, _ in images}
-    assert "pysceptre_calibration_qq.png" in selected_paths
+    assert "ntc_calibration_qq_guide.png" in selected_paths
     assert "a_non_priority_plot.png" not in selected_paths
 
 

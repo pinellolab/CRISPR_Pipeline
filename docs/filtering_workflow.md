@@ -1,15 +1,28 @@
 # Filtering and MuData assembly order
 
-> Historical lineage below describes the pre-embedding implementation. The
-> default workflow is now documented in [Post-concatenation QC](postconcat_embedding_qc.md):
-> GEX/guide/HTO intersection → parallel clone calling and MT/embedding QC →
-> fresh MT/embedding QC after clones → raw-count gene-support filter → inference.
-> Do not use the older diagrams below to infer the current MT/HTO order.
+## Current workflow
+
+For the default path on `main`, see [Post-concatenation QC](postconcat_embedding_qc.md).
+The hashing workflow filters HTOs after guide assignment QC and before optional
+clone removal. The legacy names `hto_post_clone_filter` and
+`hto_positive_cells_post_clone` remain in [MuData](mudata_schema.md) for
+compatibility. Some older output files misstate the order in `execution_order`.
+
+The before-clone visualization and clone removal branches start from the same
+qualified cells. The default checkpoint saves the filtered counts before
+inference. [Checkpoint and continuation](preinference_checkpoint_user_guide.md)
+describes the two sets of files.
 
 RNA preprocessing generates a barcode-rank plot per measurement set. The
 default on `main`, `knee`, applies the first estimated knee when available.
 `knee2` applies the second knee, and `none` keeps the plot and skips the cutoff. See
 [knee filtering and the RNA QC settings](configuration.md#how-knee-filtering-works).
+
+## Archived example from May 14, 2026
+
+**The following diagrams and observations describe a historical run.**
+They predate the current embedding and HTO order. For new runs, follow
+the [current workflow](#current-workflow) above.
 
 The Gary Hon samplesheet contains three measurement-set batches:
 `IGVFDS6244NAXC`, `IGVFDS8721BKRO`, and `IGVFDS9613DDRB`. Its `lane` column is
@@ -130,7 +143,7 @@ flowchart TD
     GUIDEMAX --> CLONE --> HTOSUPPORT --> HTOSINGLET --> FINAL
 ```
 
-## Verified Nextflow channel lineage
+### Historical Nextflow channel lineage
 
 ```mermaid
 flowchart TD
@@ -182,7 +195,7 @@ flowchart TD
 The evidence comes from the checkout at commit `47a36ce`, its `.nextflow.log`,
 and task objects under `gs://igvf-pertub-seq-pipeline-data/work`.
 
-## Important details
+### Notes on the historical run
 
 - Samplesheet rows are grouped by `file_modality + measurement_sets`.
 - For each Gary Hon batch, the two guide rows share the same grouping key, so
