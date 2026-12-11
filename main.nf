@@ -61,8 +61,8 @@ workflow INFERENCE_FROM_MUDATA {
     if (!params.INFERENCE_input_mudata) {
         error "INFERENCE_FROM_MUDATA requires --INFERENCE_input_mudata <path_to_h5mu>."
     }
-    if (params.INFERENCE_method != 'default') {
-        error "INFERENCE_FROM_MUDATA requires --INFERENCE_method 'default'."
+    if (!(params.INFERENCE_method in ['default', 'sceptre', 'perturbo', 'sceptre,perturbo'])) {
+        error "INFERENCE_FROM_MUDATA requires a supported --INFERENCE_method: default, sceptre, perturbo, or sceptre,perturbo."
     }
     if (params.INFERENCE_target_guide_pairing_strategy != 'default') {
         error "INFERENCE_FROM_MUDATA requires --INFERENCE_target_guide_pairing_strategy 'default'."
