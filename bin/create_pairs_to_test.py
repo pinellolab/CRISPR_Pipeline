@@ -17,17 +17,70 @@ def normalize_chromosome(value):
     return chromosome.upper()
 
 
+def prepare_gene_reference(gtf):
+    """Return one gene record with a strand-aware transcription start site."""
+    required = {
+        'feature',
+        'gene_id',
+        'gene_name',
+        'seqname',
+        'start',
+        'end',
+        'strand',
+    }
+    missing = sorted(required.difference(gtf.columns))
+    if missing:
+        raise ValueError(f"GTF is missing required columns: {', '.join(missing)}")
+
+    genes = gtf.loc[gtf['feature'].eq('gene')].copy()
+    if genes.empty:
+        raise ValueError("GTF contains no gene features")
+
+    invalid_strand_mask = ~genes['strand'].isin(['+', '-'])
+    if invalid_strand_mask.any():
+        invalid_strands = sorted(
+            genes.loc[invalid_strand_mask, 'strand']
+            .astype('string')
+            .fillna('<missing>')
+            .unique()
+        )
+        raise ValueError(
+            "Gene features require '+' or '-' strand values; found: "
+            + ', '.join(invalid_strands)
+        )
+
+    genes['start'] = pd.to_numeric(genes['start'], errors='raise')
+    genes['end'] = pd.to_numeric(genes['end'], errors='raise')
+    genes['transcription_start'] = np.where(
+        genes['strand'].eq('-'),
+        genes['end'],
+        genes['start'],
+    )
+    genes['chromosome_key'] = genes['seqname'].map(normalize_chromosome)
+    genes = genes.drop_duplicates('gene_name').copy()
+    genes.set_index('gene_name', inplace=True)
+    return genes
+
+
+def select_genes_within_distance(gene_reference, guide_chr, guide_start, limit):
+    """Select genes whose strand-aware TSS is within ``limit`` of a guide."""
+    guide_chromosome_key = normalize_chromosome(guide_chr)
+    candidates = gene_reference[
+        gene_reference['chromosome_key'] == guide_chromosome_key
+    ].copy()
+    candidates['distance_from_guide'] = np.abs(
+        candidates['transcription_start'] - guide_start
+    )
+    return candidates.loc[candidates['distance_from_guide'] <= limit].copy()
+
+
 def main(limit, mudata_path, input_gtf):
     mudata = mu.read(mudata_path)
     guide_data = annotate_intended_target_groups(mudata.mod['guide'].var)
     
     # Load GTF
     df_gtf_refseq = read_gtf(input_gtf).to_pandas()
-    df_gtf_unique_gene_name = df_gtf_refseq.drop_duplicates('gene_name').copy()
-    df_gtf_unique_gene_name['chromosome_key'] = (
-        df_gtf_unique_gene_name['seqname'].map(normalize_chromosome)
-    )
-    df_gtf_unique_gene_name.set_index('gene_name', inplace=True)
+    gene_reference = prepare_gene_reference(df_gtf_refseq)
     
     final_candidates_list = []
     for (
@@ -64,12 +117,12 @@ def main(limit, mudata_path, input_gtf):
             final_candidates_list.append(gene_df)
         else:
             # Use distance-based filtering
-            guide_chromosome_key = normalize_chromosome(guide_chr)
-            temp_gtf = df_gtf_unique_gene_name[
-                df_gtf_unique_gene_name['chromosome_key'] == guide_chromosome_key
-            ].copy()
-            temp_gtf['distance_from_guide'] = np.abs(temp_gtf['start'] - guide_start)
-            final_candidates = temp_gtf.query(f'distance_from_guide <= {limit}').copy()
+            final_candidates = select_genes_within_distance(
+                gene_reference,
+                guide_chr,
+                guide_start,
+                limit,
+            )
             final_candidates['guide_id'] = guide_id
             final_candidates['intended_target_name'] = target_name
             final_candidates['intended_target_chr'] = target_chr
